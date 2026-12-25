@@ -15,7 +15,7 @@ export class Soup {
   }
   quad(a, b, c, d, col, kind, na, nb, nc, nd) { this.tri(a, b, c, col, kind, na, nb, nc); this.tri(a, c, d, col, kind, na, nc, nd); }
   /** Vertical wall along a->b; outward is to the right of the direction of travel. */
-  wall(a, b, z0, z1, col, kind) { this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], col, kind); if (!kind && z1 - z0 > .9) { const n = this.t.length, h = z1 - z0; this.t[n - 6] = this.t[n - 5] = this.t[n - 3] = h; this.t[n - 4] = this.t[n - 2] = this.t[n - 1] = 0; } } // metres below the head of a plastered wall
+  wall(a, b, z0, z1, col, kind) { this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], col, kind); if (kind < .5 && z1 - z0 > .9) { const n = this.t.length, h = z1 - z0; this.t[n - 6] = this.t[n - 5] = this.t[n - 3] = h; this.t[n - 4] = this.t[n - 2] = this.t[n - 1] = 0; } } // metres below the head of a plastered wall
   poly(ring, holes, z, col, kind, up = true) {
     const V = (r) => r.map((p) => new THREE.Vector2(p[0], p[1])); const all = ring.concat(...holes);
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(V(ring), holes.map(V))) {
