@@ -7,15 +7,15 @@ export function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 
 
 /** Growable triangle soup in map coordinates (x east, y north, z up) that becomes a three.js geometry (y up). */
 export class Soup {
-  constructor() { this.p = []; this.c = []; this.k = []; this.n = []; }
+  constructor() { this.p = []; this.c = []; this.k = []; this.n = []; this.t = []; }
   tri(a, b, c, col, kind = 0, na, nb, nc) {
     if (!na) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; na = nb = nc = [x / l, y / l, z / l]; }
-    for (const [v, n] of [[a, na], [b, nb], [c, nc]]) { this.p.push(v[0], v[2], -v[1]); this.n.push(n[0], n[2], -n[1]); this.c.push(col[0], col[1], col[2]); this.k.push(kind); }
+    for (const [v, n] of [[a, na], [b, nb], [c, nc]]) { this.p.push(v[0], v[2], -v[1]); this.n.push(n[0], n[2], -n[1]); this.c.push(col[0], col[1], col[2]); this.k.push(kind); this.t.push(99); }
   }
   quad(a, b, c, d, col, kind, na, nb, nc, nd) { this.tri(a, b, c, col, kind, na, nb, nc); this.tri(a, c, d, col, kind, na, nc, nd); }
   /** Vertical wall along a->b; outward is to the right of the direction of travel. */
-  wall(a, b, z0, z1, col, kind) { this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], col, kind); }
+  wall(a, b, z0, z1, col, kind) { this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], col, kind); if (!kind && z1 - z0 > .9) { const n = this.t.length, h = z1 - z0; this.t[n - 6] = this.t[n - 5] = this.t[n - 3] = h; this.t[n - 4] = this.t[n - 2] = this.t[n - 1] = 0; } } // metres below the head of a plastered wall
   poly(ring, holes, z, col, kind, up = true) {
     const V = (r) => r.map((p) => new THREE.Vector2(p[0], p[1])); const all = ring.concat(...holes);
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(V(ring), holes.map(V))) {
@@ -32,6 +32,6 @@ export class Soup {
     const nn = (i, j) => { const p = prof[Math.max(0, i - 1)], q = prof[Math.min(prof.length - 1, i + 1)], a = (j / seg) * Math.PI * 2; let r = q[1] - p[1], z = p[0] - q[0]; const l = Math.hypot(r, z) || 1; return [Math.cos(a) * r / l, Math.sin(a) * r / l, z / l]; };
     for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < seg; j++) this.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), col, kind, nn(i, j), nn(i, j + 1), nn(i + 1, j + 1), nn(i + 1, j));
   }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(this.k, 1)); return g; }
+  geometry(tops) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(this.k, 1)); if (tops) g.setAttribute('aTop', new THREE.Float32BufferAttribute(this.t, 1)); return g; }
 }
 export const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
