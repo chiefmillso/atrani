@@ -97,6 +97,13 @@ for lo, la, z, is_hw in ANCH:
     hw = {n for s in highway for n in s['n']}
     cand = [i for i in np.argsort(d)[:60] if (i in hw) == bool(is_hw)]
     if cand and d[cand[0]] < 14: add([(cand[0], 1)], z, 12)
+# the playground square on Via dei Dogi (mapped playground) is level, so the path along its back is held at the height where it leaves the street
+PLAYZ = 26.7
+for s in segs:
+    q_ = np.asarray(s['pts'])
+    if s['cls'] == 'footway' and np.hypot(*(q_ - [-108.5, 161]).T).min() < 3 and np.hypot(*(q_ - [-96, 148]).T).min() < 4:
+        backpath = q_
+        for i in s['n']: add([(i, 1)], PLAYZ, 14)
 z = sparse.linalg.lsqr(sparse.csr_matrix((V, (R, C)), (eq, N)), np.array(Bv), iter_lim=8000)[0]
 z = np.maximum(z, 1.6)
 piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
@@ -139,15 +146,24 @@ _pk = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g
 TZ = 16.02; terrace = _pk.intersection(box(-61.5, 40, -20, 120)).difference(_b.buffer(.05)); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)   # the raised square with the playground, above Via dei Dogi
 _e = [s for s in open_streets if s['name'] == 'Piazzale Europa']; _d = [s for s in open_streets if s['name'] == 'Via dei Dogi']
 terrace = terrace.difference(unary_union([LineString(s['pts']).buffer(s['w'] / 2 + .4) for s in _d])); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)
+_dl = unary_union([LineString(s['pts']) for s in _d]); _dq = np.array([p for s in _d for p in np.asarray(s['pts']) if 141 < p[1] < 160 and p[0] < -105]); _dq = _dq[np.argsort(_dq[:, 1])]
+playsq = Polygon(np.r_[_dq, backpath[np.argsort(backpath[:, 0])]]).buffer(0).union(LineString(backpath).buffer(1.6)).intersection(box(-124, 138, -94, 170)).difference(_dl.buffer(2.7)).difference(_b.buffer(.05)); playsq = max(getattr(playsq, 'geoms', [playsq]), key=lambda g: g.area).buffer(-.3).buffer(.3); print('playground square', round(playsq.area))
+for s in _e: s['z'] = np.minimum(s['z'], TZ - .02)
 _town = box(-150, 20, 100, 215); strips = []
 for s in open_streets:
-    if s['cls'] in ('primary', 'secondary', 'tertiary', 'steps') or s['cov'] or not _town.intersects(s['g']): continue
+    if s['cls'] in ('primary', 'secondary', 'tertiary', 'steps') or s['cov'] or not _town.intersects(s['g']) or s['g'].intersection(playsq).length > .5 * s['g'].length: continue
     q0 = np.asarray(s['pts']); c0 = np.r_[0, np.cumsum(np.hypot(*np.diff(q0, axis=0).T))]
     if c0[-1] < 2: continue
     q = np.array(shapely.segmentize(LineString(q0), 1.6).coords); c1 = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s['z'] = np.interp(c1, c0, s['z']); s['pts'] = q
     wide = s['name'] in ('Via dei Dogi', 'Piazzale Europa'); far = 6.5 if wide else 2.8; hw = s['w'] / 2; W_ = [np.full(len(q), hw), np.full(len(q), hw)]
-    low = [Point(p) for o in open_streets if o is not s for p, zz in zip(np.asarray(o['pts']), o['z']) if zz < np.interp(LineString(q).project(Point(p)), c1, s['z']) - .5 and LineString(q).distance(Point(p)) < far + 2]
-    stop = unary_union([_b, *([] if s in _e else [terrace]), piazza, *[p.buffer(1.6) for p in low]])
+    low = []; me = LineString(q)   # leave room for stairs and lanes that come up from below
+    for o in open_streets:
+        if o is s or o['g'].distance(me) > far + 2: continue
+        op = np.asarray(o['pts']); oc = np.r_[0, np.cumsum(np.hypot(*np.diff(op, axis=0).T))]
+        for t in np.arange(0, oc[-1] + .01, .5):
+            p = Point(np.interp(t, oc, op[:, 0]), np.interp(t, oc, op[:, 1]))
+            if me.distance(p) < far + 2 and np.interp(t, oc, o['z']) < np.interp(me.project(p), c1, s['z']) - (.15 if o['cls'] == 'steps' else .5): low.append(p)
+    stop = unary_union([_b, *([] if s in _e else [terrace]), playsq, piazza, *[p.buffer(1.4) for p in low]])
     for i in range(len(q)):
         t = q[min(i + 1, len(q) - 1)] - q[max(i - 1, 0)]; t = t / (np.hypot(*t) + 1e-9)
         for k, n in enumerate(((-t[1], t[0]), (t[1], -t[0]))):
@@ -201,8 +217,9 @@ for s in open_streets:
         if d < best[r, c]:
             best[r, c] = d; fix[r, c] = np.interp(L.project(pts[r, c]), cum, s['z']) - .18
 for s, g in strips:
-    m = shapely.contains_xy(g.buffer(.9), X, Y) & (best > 1.5); L = LineString(s['pts']); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; v = np.interp(shapely.line_locate_point(L, pts[m]), cum, s['z']) - .18; fix[m] = np.where(np.isnan(fix[m]), v, np.minimum(fix[m], v))
+    m = shapely.contains_xy(g.buffer(.9).union(g.buffer(2.4).intersection(_b)), X, Y) & (best > 1.5); L = LineString(s['pts']); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; v = np.interp(shapely.line_locate_point(L, pts[m]), cum, s['z']) - .18; fix[m] = np.where(np.isnan(fix[m]), v, np.minimum(fix[m], v))
 m = shapely.contains_xy(terrace.buffer(-.6), X, Y); fix[m] = TZ - .2
+m = shapely.contains_xy(playsq.buffer(1.6).difference(_dl.buffer(3.4)).union(playsq.buffer(3).intersection(_b)), X, Y); fix[m] = PLAYZ - .2
 pz = shapely.contains_xy(piazza.buffer(1.5), X, Y); fix[pz] = 4.5
 tl = LineString(tunnel['pts']); tc = np.r_[0, np.cumsum(np.hypot(*np.diff(tunnel['pts'], axis=0).T))]
 m = shapely.dwithin(pts, tl, 5) | shapely.contains_xy(stair_zone.union(church_front).buffer(1), X, Y); fix[m] = np.interp(shapely.line_locate_point(tl, pts[m]), tc, tunnel['z']) - .35
@@ -448,6 +465,17 @@ tc = np.linspace(on_deck(-38.2), on_deck(-23.6), 7); cp = Polygon([seaside(t, 3.
 out.append(dict(z0=2.0, g=3.05, top=11.9, s=4242, t=1, c=1, cp=1, r=[ring(cp.exterior)])); print('car park building', cp.area)
 print('building cells', len(out), 'with passages', sum('zc' in o for o in out), 'special', list(special))
 
+# ---------- the belvedere: the south range of the piazza is roofed by a paved terrace level with the coast road ----------
+_road = LineString([p for s in highway for p in np.asarray(s['pts']) if s['bridge'] and -45 < p[0] < 75]) if False else unary_union([s['g'] for s in highway if s['bridge']]).intersection(box(-45, -60, 75, 20)); cells = []
+for o in out:
+    g = Polygon(o['r'][0]).buffer(0); c = g.representative_point()
+    if o.get('old') and box(-5.5, -14, 42, 3).contains(c) and g.distance(_road) < 7 and g.centroid.y < 2.4: o['bel'] = 1; o['old'] = 2; o['top'] = 13.3; cells.append(g)
+    elif o.get('old') and Point(31, 9).distance(g.centroid) < 5: o['top'] = 19.0
+    elif o.get('old') == 2: o['old'] = 1; o['top'] = 17.4   # the house closing the west end
+    if g.exterior.distance(LineString(backpath)) < 3 and c.x < -96 and c.y > 150: o['cream'] = 1   # smooth cream house with red-brown frames behind the playground
+    if g.buffer(.5).contains(Point(-100, 142)): o['top'] = 33.0; o['cream'] = 2
+    if g.distance(Point(-54, 66)) < 6 and max(g.exterior.distance(Point(p)) for p in [(-54, 72)]) < 3 and c.x < -48 or g.exterior.distance(Point(-60, 76.5)) < 1.2: o['sch'] = 1
+belv = unary_union(cells).buffer(.02); belv = belv.union(belv.buffer(4.5).intersection(_road.buffer(6))).difference(_road.buffer(3.28, cap_style=2)).difference(LineString([p for p, _ in DECKS[:3]]).buffer(1.2, cap_style=2)).difference(unary_union([Polygon(o['r'][0]).buffer(.02) for o in out if not o.get('bel') and Polygon(o['r'][0]).distance(belv) < 6])); belv = max(getattr(belv, 'geoms', [belv]), key=lambda g: g.area).buffer(-.25, join_style=2).buffer(.25, join_style=2).simplify(.12); print('belvedere', round(belv.area), [round(v) for v in belv.bounds], 'cells', len(cells), 'school', [(o['s'], o['top']) for o in out if o.get('sch')])
 # ---------- lamps ----------
 tree = shapely.STRtree([w[0].exterior for w in walls]); lamps = []
 def far_enough(x, y, z, d): return all((x - l[0]) ** 2 + (y - l[1]) ** 2 + (z - l[2]) ** 2 > d * d for l in lamps)
@@ -474,6 +502,15 @@ for x, y in np.array([(6, 13), (24, 16), (12, -2), (28, 2), (2, 4)]):   # piazza
     i = tree.nearest(Point(x, y)); w = nearest_points(walls[i][0].exterior, Point(x, y))[0]; dv = np.array([x - w.x, y - w.y]); dv /= np.hypot(*dv) + 1e-6
     if not any(piazza.contains(Point(w.x + dv[0] * k, w.y + dv[1] * k)) for k in (.75, 1.5)): continue
     lamps.append([w.x + dv[0] * .75, w.y + dv[1] * .75, 9.0, *dv, 0])
+lamps = [l for l in lamps if not (l[5] == 1 and -8 < l[0] < 48 and l[2] > 16)]   # here the lamps stand on the belvedere side
+_bl = _road if _road.geom_type == 'LineString' else shapely.line_merge(_road)
+for x in (2, 12, 22, 32):
+    p = nearest_points(_bl, Point(x, -4))[0]; q = nearest_points(belv.buffer(-1.0), p)[0]; lamps.append([q.x, q.y, 13.6 + 4.1, 0, 1, 1])
+for sq, zz, side in ((terrace, TZ, _d), (playsq, PLAYZ, _d)):   # squares: along the edge above Via dei Dogi
+    e = sq.buffer(-.75).exterior; k = 0
+    for t in np.arange(1.5, e.length, 1.0):
+        p = e.interpolate(t)
+        if _dl.distance(p) < 5.2 and far_enough(p.x, p.y, zz + 4.1, 9.5): lamps.append([p.x, p.y, zz + 4.1, 0, 1, 1])
 ph = arch0(cum_deck)   # sconces on the arcade piers, facing the beach
 for k_ in range(-6, 12):
     t = ph + (k_ + .5) * 8.1; q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
@@ -498,7 +535,7 @@ rnd = random.Random(7); lemons = []
 for g, p in load('land_use'):
     if p.get('class') in ('orchard', 'garden', 'vineyard') and g.intersects(core):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
-occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), terrace.buffer(1), *[g.buffer(.8) for _, g in strips], *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
+occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), terrace.buffer(1), playsq.buffer(1), *[g.buffer(.8) for _, g in strips], *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 4.0, rnd, .5):
@@ -512,7 +549,7 @@ groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load(
 groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
-UC = LR.project(Point(-41, -138)); _play = Polygon([(-54.6, 78.6), (-51, 81.6), (-39.6, 70.2), (-43.2, 67.2)]).intersection(terrace.buffer(-.9)); special['terrace'] = dict(ring=ring(terrace.exterior), z=TZ, play=ring(max(getattr(_play, 'geoms', [_play]), key=lambda g: g.area).exterior)); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
+UC = LR.project(Point(-41, -138)); _pp = playsq.buffer(-1).difference(LineString(backpath).buffer(3.2)); _pp = max(getattr(_pp, 'geoms', [_pp]), key=lambda g: g.area); special['squares'] = [dict(ring=ring(terrace.exterior), z=TZ), dict(ring=ring(playsq.exterior), z=PLAYZ, play=ring(_pp.exterior))]; special['belvedere'] = ring(belv.exterior); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
