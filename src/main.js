@@ -146,4 +146,7 @@ function slow() {
 }
 window.atrani = { land, travel, big, S, W, T, walker, boat, camera, goto, renderer, PLACES, step, setHour: (h) => { S.hour = h; applyTime(true); }, async shot(p, h) { S.frozen = true; if (h !== undefined) this.setHour(h); goto(p); for (let i = 0; i < 40; i++) step(.02); if (p.fov) { camera.fov = p.fov; camera.updateProjectionMatrix(); } renderer.shadowMap.needsUpdate = true; render(); return camera.position.toArray(); } };
 goto(PLACES[0]); applyTime(true); $('#load').classList.add('done'); $('#starts').hidden = false; ui(); step(.01); window.atraniReady = true;
-renderer.setAnimationLoop(() => { clock.update(); const dt = Math.min(.05, clock.getDelta()); if (S.frozen) return; if (!S.started) S.yaw = Math.sin(t * .05) * .12; step(dt); render(); if (frame++ % 12 === 0) slow(); });
+// frames actually drawn, averaged over half a second; time spent in another tab is not counted
+let fpsN = 0, fpsT = performance.now(); document.addEventListener('visibilitychange', () => { fpsN = 0; fpsT = performance.now(); });
+const countFrame = () => { fpsN++; const now = performance.now(), q = now - fpsT; if (q < 500) return; const f = fpsN * 1000 / q; $('#fps').textContent = `${f < 10 ? f.toFixed(1) : Math.round(f)} fps`; fpsN = 0; fpsT = now; };
+renderer.setAnimationLoop(() => { clock.update(); const dt = Math.min(.05, clock.getDelta()); if (S.frozen) return; if (!S.started) S.yaw = Math.sin(t * .05) * .12; step(dt); render(); countFrame(); if (frame++ % 12 === 0) slow(); });
