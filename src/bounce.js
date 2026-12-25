@@ -7,7 +7,7 @@ export class Bounce {
     this.cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 700); this.cam.position.set(x + w / 2, 420, -(y + h / 2)); this.cam.up.set(0, 0, -1); this.cam.lookAt(x + w / 2, 0, -(y + h / 2)); this.cam.updateMatrixWorld(); this.none = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.none.needsUpdate = true; shared.uBounce.value = this.none;
   }
   update(r, hide) {
-    shared.uBounce.value = this.none; const was = hide.map((o) => o.visible), old = r.getRenderTarget(), auto = r.shadowMap.needsUpdate; hide.forEach((o) => (o.visible = false));
-    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); hide.forEach((o, i) => (o.visible = was[i])); shared.uBounce.value = this.rt.texture; void auto;
+    shared.uBounce.value = this.none; const was = hide.map((o) => o.visible), old = r.getRenderTarget(); hide.forEach((o) => (o.visible = false));
+    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(old); hide.forEach((o, i) => (o.visible = was[i])); shared.uBounce.value = this.rt.texture;
   }
 }
