@@ -47,5 +47,29 @@
   "render_mean": 4.12,
   "photo_mean": 8.88,
   "correctly_identified": "48/48"
+ },
+ {
+  "round": 3,
+  "realism": {
+   "P1": 9.7,
+   "P2": 8.7,
+   "P3": 8.3,
+   "P4": 8.3,
+   "P6": 9.7,
+   "P7": 9.0,
+   "P8": 8.7,
+   "P9": 9.0,
+   "R1": 4.0,
+   "R2": 2.0,
+   "R3": 4.0,
+   "R4": 4.3,
+   "R6": 4.3,
+   "R7": 5.0,
+   "R8": 4.7,
+   "R9": 4.7
+  },
+  "render_mean": 4.12,
+  "photo_mean": 8.92,
+  "correctly_identified": "48/48"
  }
 ]

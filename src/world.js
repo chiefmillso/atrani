@@ -24,9 +24,9 @@ const STONE = hex('#9b9284'), PAVE = hex('#8d8880'), BASALT = hex('#5f5d5a'), AS
 export function buildStreets(W, T, vis, col, inst) {
   for (const s of W.streets) {
     if (s.k === 'primary' && s.p[0][0] < -330) continue; if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
-    const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : s.n === 'Via dei Dogi' ? BASALT : PAVE, k = road ? K.ASPHALT : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
+    const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : s.n === 'Via dei Dogi' ? BASALT : PAVE, k = road ? K.ASPHALT : s.n === 'Via dei Dogi' || s.n === 'Piazzale Europa' ? K.SLAB : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
     const off = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
-    const L = P.map((p, i) => [p[0] + off[i][0] * hw, p[1] + off[i][1] * hw, p[2]]), R = P.map((p, i) => [p[0] - off[i][0] * hw, p[1] - off[i][1] * hw, p[2]]);
+    const wl = (i) => s.wl?.[i] ?? hw, wr = (i) => s.wr?.[i] ?? hw, L = P.map((p, i) => [p[0] + off[i][0] * wl(i), p[1] + off[i][1] * wl(i), p[2]]), R = P.map((p, i) => [p[0] - off[i][0] * wr(i), p[1] - off[i][1] * wr(i), p[2]]);
     for (let i = 0; i < n - 1; i++) {
       col.quad(R[i], R[i + 1], L[i + 1], L[i], c, k);
       const dz = P[i + 1][2] - P[i][2], len = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);

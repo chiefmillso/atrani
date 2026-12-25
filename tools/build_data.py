@@ -133,6 +133,31 @@ for (a, za), (b, zb) in zip(DECKS, DECKS[1:]):
         if s['cls'] in ('steps', 'footway') and ((e(0, a) and e(-1, b)) or (e(0, b) and e(-1, a))):
             c = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s['z'] = np.interp(c, [0, c[-1]], [za, zb] if e(0, a) else [zb, za]); s['el'] = 1; print('raised walkway', s['cls'], s['z'].round(1).tolist())
 open_streets = [s for s in segs if not s.get('el') and not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
+# ---------- lanes run wall to wall: at every point, reach out to the houses on either side ----------
+_b = unary_union([g for g, p in load('building') if g.intersects(box(-200, -60, 130, 230))]); shapely.prepare(_b)
+_pk = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g.geom_type == 'Polygon' and g.contains(Point(-50, 76))][0]
+TZ = 16.02; terrace = _pk.intersection(box(-61.5, 40, -20, 120)).difference(_b.buffer(.05)); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)   # the raised square with the playground, above Via dei Dogi
+_e = [s for s in open_streets if s['name'] == 'Piazzale Europa']; _d = [s for s in open_streets if s['name'] == 'Via dei Dogi']
+terrace = terrace.difference(unary_union([LineString(s['pts']).buffer(s['w'] / 2 + .4) for s in _d])); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)
+_town = box(-150, 20, 100, 215); strips = []
+for s in open_streets:
+    if s['cls'] in ('primary', 'secondary', 'tertiary', 'steps') or s['cov'] or not _town.intersects(s['g']): continue
+    q0 = np.asarray(s['pts']); c0 = np.r_[0, np.cumsum(np.hypot(*np.diff(q0, axis=0).T))]
+    if c0[-1] < 2: continue
+    q = np.array(shapely.segmentize(LineString(q0), 1.6).coords); c1 = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s['z'] = np.interp(c1, c0, s['z']); s['pts'] = q
+    wide = s['name'] in ('Via dei Dogi', 'Piazzale Europa'); far = 6.5 if wide else 2.8; hw = s['w'] / 2; W_ = [np.full(len(q), hw), np.full(len(q), hw)]
+    low = [Point(p) for o in open_streets if o is not s for p, zz in zip(np.asarray(o['pts']), o['z']) if zz < np.interp(LineString(q).project(Point(p)), c1, s['z']) - .5 and LineString(q).distance(Point(p)) < far + 2]
+    stop = unary_union([_b, *([] if s in _e else [terrace]), piazza, *[p.buffer(1.6) for p in low]])
+    for i in range(len(q)):
+        t = q[min(i + 1, len(q) - 1)] - q[max(i - 1, 0)]; t = t / (np.hypot(*t) + 1e-9)
+        for k, n in enumerate(((-t[1], t[0]), (t[1], -t[0]))):
+            if s in _e and terrace.contains(Point(q[i] + np.array(n) * 5)): continue   # the open side is the terrace itself
+            ray = LineString([q[i], q[i] + np.array(n) * far]).intersection(stop); W_[k][i] = max(hw * .8, Point(q[i]).distance(ray) + .12) if not ray.is_empty else 4.6 if wide else hw
+    for k in (0, 1):   # no single-point spikes, and the strip closes to the plain lane at its ends
+        w = W_[k]; m = np.minimum(np.minimum(np.r_[w[1:], w[-1]], np.r_[w[0], w[:-1]]) + 1.2, w); W_[k] = m
+    s['wl'], s['wr'] = W_; Ln = q + np.array([[-t[1], t[0]] for t in np.gradient(q, axis=0) / np.hypot(*np.gradient(q, axis=0).T)[:, None]]) * W_[0][:, None]; Rn = q - np.array([[-t[1], t[0]] for t in np.gradient(q, axis=0) / np.hypot(*np.gradient(q, axis=0).T)[:, None]]) * W_[1][:, None]
+    strips.append((s, unary_union([Polygon([Ln[i], Ln[i + 1], Rn[i + 1], Rn[i]]).buffer(.01).buffer(0) for i in range(len(q) - 1)])))
+print('strips', len(strips), 'terrace', round(terrace.area))
 
 # ---------- terrain grids ----------
 def grid(x0, y0, x1, y1, st):
@@ -175,6 +200,9 @@ for s in open_streets:
         d = L.distance(pts[r, c])
         if d < best[r, c]:
             best[r, c] = d; fix[r, c] = np.interp(L.project(pts[r, c]), cum, s['z']) - .18
+for s, g in strips:
+    m = shapely.contains_xy(g.buffer(.9), X, Y) & (best > 1.5); L = LineString(s['pts']); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; v = np.interp(shapely.line_locate_point(L, pts[m]), cum, s['z']) - .18; fix[m] = np.where(np.isnan(fix[m]), v, np.minimum(fix[m], v))
+m = shapely.contains_xy(terrace.buffer(-.6), X, Y); fix[m] = TZ - .2
 pz = shapely.contains_xy(piazza.buffer(1.5), X, Y); fix[pz] = 4.5
 tl = LineString(tunnel['pts']); tc = np.r_[0, np.cumsum(np.hypot(*np.diff(tunnel['pts'], axis=0).T))]
 m = shapely.dwithin(pts, tl, 5) | shapely.contains_xy(stair_zone.union(church_front).buffer(1), X, Y); fix[m] = np.interp(shapely.line_locate_point(tl, pts[m]), tc, tunnel['z']) - .35
@@ -470,7 +498,7 @@ rnd = random.Random(7); lemons = []
 for g, p in load('land_use'):
     if p.get('class') in ('orchard', 'garden', 'vineyard') and g.intersects(core):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
-occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
+occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), terrace.buffer(1), *[g.buffer(.8) for _, g in strips], *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 4.0, rnd, .5):
@@ -484,12 +512,12 @@ groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load(
 groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
-UC = LR.project(Point(-41, -138)); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
+UC = LR.project(Point(-41, -138)); _play = Polygon([(-54.6, 78.6), (-51, 81.6), (-39.6, 70.2), (-43.2, 67.2)]).intersection(terrace.buffer(-.9)); special['terrace'] = dict(ring=ring(terrace.exterior), z=TZ, play=ring(max(getattr(_play, 'geoms', [_play]), key=lambda g: g.area).exterior)); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
-          cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {})) for s in segs]
+          cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {}), **({'wl': [round(float(v), 2) for v in s['wl']], 'wr': [round(float(v), 2) for v in s['wr']]} if 'wl' in s else {})) for s in segs]
 cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and q.y > -4 and rnd.random() < .75]
 def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridge
     o = []
