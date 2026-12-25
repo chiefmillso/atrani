@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { hex, inRing } from './util.js';
 import { K } from './materials.js';
 const WHITE = hex('#efe9dc'), CREAM = hex('#e6dcc6'), TUFA = hex('#a58a68'), GREY = hex('#8d867a'), IRON = hex('#2a2c2c'), MAJ = hex('#b9a04a'), MAJG = hex('#4f7f57'), DARK = hex('#2b2620');
@@ -9,13 +10,33 @@ export function buildLandmarks(W, T, vis, col, inst) {
   { const d = W.special.duomo; both((g) => { g.prism(d.ring, d.z - 4, d.z + 15, CREAM, K.PLASTER, hex('#a8623f'), K.TILE); }); vis.box(d.c[0] + 26, d.c[1] + 16, d.z, d.z + 24, 7, 7, .15, WHITE, K.PLASTER); vis.lathe(d.c[0] + 26, d.c[1] + 16, [[2.6, d.z + 24], [2.6, d.z + 29], ...arc(2.6, d.z + 29, 6, 1.4)], 16, MAJG, K.MAJOLICA); }
   { let q = 5; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (const [x, y, r, z] of W.searocks) both((g) => { const c = hex(['#5d574e', '#6e675c', '#4f4a43', '#7b7468'][Math.floor(rnd() * 4)]); if (g === vis) boulder(g, x, y, z ?? .1 + rnd() * .5, r, rnd, c); }); }
   headland(W.special.rampart, vis, both);
-  for (const l of W.groynes) both((g) => groyne(l, g)); for (const r of W.breakwaters) both((g) => rocks(r, g));
+  W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both); for (const r of W.breakwaters) both((g) => rocks(r, g));
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) g.box(a, b, -4, .3 + rnd() * 1.5, 2 + rnd() * 1.4, 2 + rnd() * 1.2, rnd() * 3, hex(['#8f897d', '#7d786e', '#9c968a'][Math.floor(rnd() * 3)]), K.STONE); } }
 
-function groyne(l, g) { let s = 9; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.1); for (let k = 0; k < n; k++) for (const o of [-1.3, 0, 1.3]) { const t = (k + rnd() * .5) / n, z = Math.max(0, 2.3 - (i + t) * 1.1) + (o ? 0 : .5); boulder(g, a[0] + (b[0] - a[0]) * t + o * .9 + rnd() - .5, a[1] + (b[1] - a[1]) * t + rnd() - .5, z, .7 + rnd() * .5, rnd, hex(['#cfc9bd', '#bdb6a8', '#dcd7cc'][Math.floor(rnd() * 3)])); } } }
-function boulder(g, x, y, z, r, rnd, c) { const j = () => .75 + rnd() * .5, R = [j(), j(), j(), j(), j(), j()].map((k) => k * r), top = Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.047) * R[i] * .72, y + Math.sin(i * 1.047) * R[i] * .72, z + r * (.45 + rnd() * .3)]), low = Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.047) * R[i] * 1.1, y + Math.sin(i * 1.047) * R[i] * 1.1, z - r * .9]); for (let i = 0; i < 6; i++) { const k = (i + 1) % 6; g.quad(low[i], low[k], top[k], top[i], c, K.ROOF); g.tri(top[i], top[k], [x, y, z + r * .75], c, K.ROOF); } }
+/** Pale limestone blocks along one bank of the Dragone, stepping down to the water. side: +1 when the river lies to the left of the line. */
+function groyne(l, g, T, side) {
+  let s = 9 + side; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), C = ['#d6cdbe', '#c4baa9', '#e0d8ca', '#b7ac9b', '#cdc1ae'].map((c) => hex(c)), east = side < 0, put = (x, y, r, dz) => boulder(g, x, y, T.height(x, y) + dz, r, rnd, C[Math.floor(rnd() * 5)], K.BLOCK);
+  const row = (o, r0, r1, gap, dz) => { for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; for (let t = rnd() * .5; t < len; t += gap * (.8 + rnd() * .4)) { const q = o + (rnd() - .5) * .5; put(a[0] + d[0] * t - d[1] * side * q, a[1] + d[1] * t + d[0] * side * q, r0 + rnd() * (r1 - r0), dz + (rnd() - .5) * .25); } } };
+  row(-.5, .5, .85, 1.25, .1); row(.5, .75, 1.15, 1.5, .4); row(1.7, .7, 1.1, 1.45, .3); if (east) { row(-1.4, .6, .95, 1.4, .15); row(.1, .7, 1.05, 1.6, 1); row(2.8, .6, .95, 1.5, .2); }
+}
+/** Culvert mouth and broad-topped wall along the seaward edge of the car park. */
+function riverMouth(W, vis, both) {
+  const P = [[8.85, -45.15], [1.15, -48.45], [-22.84, -58.7]], SW = hex('#b59f84'), TOPC = hex('#cdbb9f'), GAP = [15.2, 17.6];
+  const seg = (a, b, t0, t1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m = (t0 + t1) / 2, x = a[0] + d[0] * m, y = a[1] + d[1] * m, an = Math.atan2(d[1], d[0]); both((g) => g.box(x, y, 2.3, 3.5, t1 - t0, .75, an, SW, K.STONE)); vis.box(x, y, 3.5, 3.6, t1 - t0 + .1, .95, an, TOPC, K.PLASTER); };
+  const l1 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]); seg(P[0], P[1], -.5, 8.7); seg(P[1], P[2], 0, GAP[0]); seg(P[1], P[2], GAP[1], l1);
+  const d = [(P[2][0] - P[0][0]), (P[2][1] - P[0][1])], l = Math.hypot(...d), u = [d[0] / l, d[1] / l], n = [-u[1], u[0]], c = [1.05, -48.5], an = Math.atan2(u[1], u[0]), at = (a, o) => [c[0] + u[0] * a + n[0] * o, c[1] + u[1] * a + n[1] * o]; // n points out to sea
+  const A = at(-3, .1), B = at(3, .1), q = (p, z) => [p[0], p[1], z]; vis.quad(q(A, -1), q(B, -1), q(B, 1.95), q(A, 1.95), hex('#0d0c0b'), K.PLAIN);
+  { const p = at(0, .2); vis.box(p[0], p[1], 1.9, 2.4, 7.4, .5, an, hex('#a8977f'), K.PLASTER); for (const e of [-3.3, 0, 3.3]) { const p = at(e, .2); both((g) => g.box(p[0], p[1], -1, 2, e ? .7 : .45, .5, an, hex('#9b8b75'), K.STONE)); } }
+}
+const ICO = new THREE.IcosahedronGeometry(1, 1).attributes.position.array;
+/** Irregular quarried block: a ball cut by random planes, stretched and turned. */
+function boulder(g, x, y, z, r, rnd, c, k = K.ROOF) {
+  const N = Array.from({ length: 9 }, () => { const w = rnd() * 2 - 1, a = rnd() * 6.283, h = Math.sqrt(1 - w * w); return [h * Math.cos(a), h * Math.sin(a), w, .58 + rnd() * .3]; }), a = rnd() * 6.283, ca = Math.cos(a), sa = Math.sin(a), sx = r * (1.1 + rnd() * .55), sy = r * (.85 + rnd() * .4), sz = r * (.75 + rnd() * .35);
+  const at = (i) => { const u = ICO[i], v = ICO[i + 1], w = ICO[i + 2]; let k = 1; for (const n of N) { const d = u * n[0] + v * n[1] + w * n[2]; if (d > .01) k = Math.min(k, n[3] / d); } const X = u * k * sx, Y = v * k * sy; return [x + X * ca - Y * sa, y + X * sa + Y * ca, z + w * k * sz]; };
+  for (let i = 0; i < ICO.length; i += 9) g.tri(at(i), at(i + 3), at(i + 6), c, k);
+}
 
 const PINK = hex('#dd9c8a'), PALEC = hex('#eadfc9'), TILE = hex('#b9623c'), GREEN = hex('#1f3a30');
 /** Collegiata di Santa Maria Maddalena, proportioned from photographs: nave north-south, facade on the terrace, apse and domes over the sea. */
