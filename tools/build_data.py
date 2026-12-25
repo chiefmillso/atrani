@@ -74,7 +74,7 @@ for s in segs: s['n'] = [node(c) for c in s['pts']]
 N = len(nid); P = np.array(list(nid)); base = dsm(P[:, 0], P[:, 1])
 # ANCHOR heights (lon, lat, z)
 ANCH = [(14.60883, 40.63592, 4.6, 0), (14.60908, 40.63596, 4.7, 0), (14.60876, 40.63600, 4.6, 0), (14.60877, 40.63582, 4.0, 0),
-        (14.60865, 40.63648, 8.5, 0), (14.60820, 40.63668, 12.0, 0), (14.60765, 40.63705, 20.0, 0), (14.60742, 40.63735, 27.0, 0),
+        (14.60865, 40.63648, 8.5, 0), (14.608704, 40.636315, 7.1, 0), (14.60820, 40.63668, 12.0, 0), (14.60765, 40.63705, 20.0, 0), (14.60742, 40.63735, 27.0, 0),
         (14.60848, 40.63545, 3.0, 0), (14.60875, 40.63560, 3.0, 0), (14.60845, 40.63480, 5.0, 0), (14.60775, 40.63440, 9.5, 0),
         (14.60822, 40.63495, 13.0, 1), (14.60848, 40.63555, 13.4, 1), (14.60900, 40.63580, 13.6, 1), (14.60950, 40.63586, 13.9, 1),
         (14.60995, 40.63568, 14.6, 1), (14.61028, 40.63590, 15.6, 1), (14.61022, 40.63650, 18.5, 1), (14.60720, 40.63432, 12.0, 1),
@@ -102,6 +102,19 @@ z = np.maximum(z, 1.6)
 piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
 for i in range(N):
     if piazza.buffer(.4).contains(Point(P[i])): z[i] = 4.6
+for s in segs: s['z'] = z[s['n']]
+# San Salvatore de' Birecto: Via dei Dogi runs under the church (OSM building_passage) with the church stairs beside it.
+# Frame: u along the church front from its west corner, d out towards the piazza.
+BA, BO = .16, np.array([-11.0, 24.3])
+bat = lambda u, d: tuple(BO + u * np.array([math.cos(BA), math.sin(BA)]) + d * np.array([math.sin(BA), -math.cos(BA)]))
+stair_zone = Polygon([bat(6.7, 0), bat(6.7, 12.1), bat(10.4, 12.1), bat(10.4, 0)]); church_front = Polygon([bat(0, 0), bat(11, 0), bat(11, -3), bat(0, -3)])
+segs = [s for s in segs if not (s['cls'] == 'steps' and LineString(s['pts']).intersection(stair_zone).length > 5)]
+tunnel = min((s for s in segs if s['cov'] and s['name'] == 'Via dei Dogi'), key=lambda s: LineString(s['pts']).distance(Point(-7, 29)))
+def ramp(s, i, j):
+    c = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; z[s['n'][i:j + 1]] = np.interp(c[i:j + 1], [c[i], c[j]], [z[s['n'][i]], z[s['n'][j]]])
+ramp(tunnel, 0, len(tunnel['n']) - 1); tunnel['w'] = 4.7
+for s in segs:
+    if s['name'] == 'Vicolo Montone': q = np.asarray(s['pts']); ramp(s, *sorted((int(np.argmin(np.hypot(*(q - k).T))) for k in ([-26.2, 26.2], [-9.4, 22.4]))))
 for s in segs: s['z'] = z[s['n']]
 print('streets', len(segs), 'steepest', sorted([(round(float(np.max(np.abs(np.diff(s['z'])) / np.maximum(.4, np.hypot(*np.diff(s['pts'], axis=0).T)))), 2), s['cls'], s['name']) for s in segs if len(s['pts']) > 1 and inner.intersects(s['g'])], reverse=True)[:8])
 
@@ -150,6 +163,8 @@ for s in open_streets:
         if d < best[r, c]:
             best[r, c] = d; fix[r, c] = np.interp(L.project(pts[r, c]), cum, s['z']) - .18
 pz = shapely.contains_xy(piazza.buffer(1.5), X, Y); fix[pz] = 4.5
+tl = LineString(tunnel['pts']); tc = np.r_[0, np.cumsum(np.hypot(*np.diff(tunnel['pts'], axis=0).T))]
+m = shapely.dwithin(pts, tl, 5) | shapely.contains_xy(stair_zone.union(church_front).buffer(1), X, Y); fix[m] = np.interp(shapely.line_locate_point(tl, pts[m]), tc, tunnel['z']) - .35
 beach = unary_union([b.buffer(1) for b in beaches])
 bm = shapely.contains_xy(beach, X, Y) & ~sea; fix[bm & np.isnan(fix)] = np.minimum(2.6, .02 + dl[bm & np.isnan(fix)] * .1)
 coll = [g for g, p in load('building') if name(p).startswith('Collegiata')][0]
@@ -287,6 +302,7 @@ SPECIAL = {'Collegiata di Santa Maria Maddalena': 'collegiata', 'San Salvatore d
            'Santuario di Santa Maria del Bando': 'bando', 'Luna Rossa': 'skip', 'Duomo di Amalfi': 'duomo'}
 passages = [s for s in segs if s['cov']]
 opens = unary_union([LineString(s['pts']).buffer(s['w'] / 2 - .15, cap_style='flat') for s in segs if not s['cov'] and not s['bridge']])
+opens = opens.union(stair_zone)
 roadclear = unary_union([LineString(s['pts']).buffer(3.6, cap_style='flat') for s in highway if not s['cov']])
 def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 5]
 def cells(p, rnd, lim):
@@ -304,6 +320,9 @@ for g, p in load('building'):
     if kind:
         zz = (ground if incore else ground2)(c.x, c.y)[0]
         special[kind] = dict(ring=ring(polys(g)[0].exterior), z=round(float(zz), 2), c=[round(c.x, 2), round(c.y, 2)])
+        if kind == 'birecto':
+            back = polys(g)[0].intersection(Polygon([bat(-9, -3), bat(30, -3), bat(30, -60), bat(-9, -60)])); q = LineString(tunnel['pts'])
+            special[kind].update(o=BO.tolist(), a=BA, ring=ring(polys(back)[0].exterior), low=[ring(r.exterior) for r in polys(back.difference(q.buffer(2.45, cap_style='square')))], road=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(tunnel['pts'], tunnel['z'])])
         continue
     rnd = random.Random(int(hashlib.md5(p['id'].encode()).hexdigest()[:8], 16)); town = box(-150, -130, 100, 185).contains(c)
     for q in polys(g):
@@ -340,6 +359,7 @@ for g, p in load('building'):
                     for bf, _, _ in cut: low = low.difference(bf)
                     rec['zc'] = round(zc, 2); rec['top'] = round(max(rec['top'], zc + 3.0), 2)
                     rec['low'] = [rings(r2) for r2 in polys(low)]
+                if cell.distance(piazza) < 9: rec['old'] = 1   # weathered cream and faded pink with green shutters, as photographed
                 rec['r'] = rings(cell); out.append(rec)
                 if town: walls.append((cell, rec))
 print('building cells', len(out), 'with passages', sum('zc' in o for o in out), 'special', list(special))
@@ -389,7 +409,7 @@ rnd = random.Random(7); lemons = []
 for g, p in load('land_use'):
     if p.get('class') in ('orchard', 'garden', 'vineyard') and g.intersects(core):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
-occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park])
+occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park] + [Polygon(v['ring']).buffer(2) for v in special.values()])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 5.2, rnd, .5):
