@@ -1,0 +1,20 @@
+import * as THREE from 'three';
+import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+const EYE = 1.66, R = .32;
+export class Walker {
+  constructor(geo, terrain) { geo.boundsTree = new MeshBVH(geo); this.bvh = geo.boundsTree; this.T = terrain; this.p = new THREE.Vector3(); this.vy = 0; this.ray = new THREE.Ray(); this.bob = 0; this.vel = new THREE.Vector3(); }
+  hit(o, d, far) { this.ray.origin.copy(o); this.ray.direction.copy(d); return this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far); }
+  ground(x, y, z) { const h = this.hit(new THREE.Vector3(x, y + .95, z), new THREE.Vector3(0, -1, 0), 60); const t = this.T.height(x, -z); return h ? Math.max(h.point.y, t) : t; }
+  set(x, y, z) { this.p.set(x, y, z); this.p.y = this.ground(x, y, z); this.vy = 0; this.vel.set(0, 0, 0); }
+  move(wx, wz, dt) {
+    this.vel.x += (wx - this.vel.x) * Math.min(1, dt * 10); this.vel.z += (wz - this.vel.z) * Math.min(1, dt * 10); const n = Math.max(1, Math.ceil((Math.hypot(this.vel.x, this.vel.z) * dt) / .12));
+    for (let i = 0; i < n; i++) { const st = new THREE.Vector3(this.vel.x * dt / n, 0, this.vel.z * dt / n);
+      for (let k = 0; k < 2; k++) { const l = st.length(); if (l < 1e-6) break; const d = st.clone().divideScalar(l); let hit = null; for (const h of [1, 1.6]) for (const a of [-.6, 0, .6]) { const dd = d.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, a), q = this.hit(new THREE.Vector3(this.p.x, this.p.y + h, this.p.z), dd, l + R); if (q && Math.abs(q.face.normal.y) < .3 && (!hit || q.distance < hit.distance)) hit = q; }
+        if (!hit) break; const nn = hit.face.normal.clone().setY(0).normalize(); if (nn.dot(d) > 0) nn.negate(); st.addScaledVector(nn, -st.dot(nn) + .002); if (k) st.set(0, 0, 0); }
+      const nx = this.p.x + st.x, nz = this.p.z + st.z, g = this.ground(nx, this.p.y, nz), s = st.length(); if (g < -.7) return; if (g - this.p.y > .3 + s * 4) return; this.p.x = nx; this.p.z = nz;
+      if (g >= this.p.y - .45 && this.vy <= 0) { this.p.y += (g - this.p.y) * Math.min(1, (dt / n) * 16 + (g > this.p.y ? s * 1.5 : 0)); this.vy = 0; if (this.p.y < g - .4) this.p.y = g - .4; } else { this.vy -= 9.8 * dt / n; this.p.y = Math.max(g, this.p.y + this.vy * dt / n); if (this.p.y === g) this.vy = 0; } }
+    const sp = Math.hypot(this.vel.x, this.vel.z); this.bob += sp * dt * 2.1; return sp;
+  }
+  eye(o) { return o.set(this.p.x, this.p.y + EYE + Math.sin(this.bob * 2) * .018 * Math.min(1, Math.hypot(this.vel.x, this.vel.z)), this.p.z); }
+}

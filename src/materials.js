@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { rng } from './util.js';
+// Surface kinds carried per vertex in aKind.
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11 };
+
+function noiseTexture() {
+  const S = 256, out = new Uint8Array(S * S * 4);
+  for (let ch = 0; ch < 4; ch++) {
+    const r = rng(11 + ch), acc = new Float32Array(S * S); let amp = 1;
+    for (let f = 4 << (ch > 1 ? 2 : 0), o = 0; o < 5 && f <= 128; f *= 2, o++, amp *= 0.55) {
+      const g = Float32Array.from({ length: f * f }, r);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = (x / S) * f, v = (y / S) * f, i = u | 0, j = v | 0; let a = u - i, b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+        const q = (p, s) => g[(s % f) * f + (p % f)]; acc[y * S + x] += amp * ((q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b);
+      }
+    }
+    let lo = 1e9, hi = -1e9; for (const v of acc) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    for (let i = 0; i < acc.length; i++) out[i * 4 + ch] = ((acc[i] - lo) / (hi - lo)) * 255;
+  }
+  const t = new THREE.DataTexture(out, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+
+export const shared = {
+  uNoise: { value: noiseTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 },
+  uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
+  uOcc: { value: null }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 },
+};
+/** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
+export function buildLampField(lamps, tops) {
+  const n = lamps.length, d = new Float32Array(n * 2 * 4);
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 34, 9, 15][l[5]], 0], (n + i) * 4); });
+  const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
+  const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const cx = x0 + ((i + .5) * w) / nx, cy = y0 + ((j + .5) * h) / ny;
+    lamps.map((l, k) => [Math.hypot(l[0] - cx, l[1] - cy) - (l[5] === 1 ? 6 : 0), k]).filter((a) => a[0] < 34).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, k], q) => { g[(j * nx * 2 + i * 2 + (q >> 2)) * 4 + (q & 3)] = k; });
+  }
+  const gt = new THREE.DataTexture(g, nx * 2, ny, THREE.RGBAFormat, THREE.FloatType); gt.needsUpdate = true; shared.uLampGrid.value = gt;
+  const oc = new THREE.DataTexture(tops.data, tops.nx, tops.ny, THREE.RGBAFormat, THREE.HalfFloatType); oc.magFilter = oc.minFilter = THREE.LinearFilter; oc.needsUpdate = true; shared.uOcc.value = oc;
+}
+
+const PARS = /* glsl */`
+varying vec3 vWPos; varying float vKind; varying vec3 vWNor;
+uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc; uniform float uLampCount, uLampOn, uNight, uTime; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
+vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
+float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+vec2 wallUV(vec3 p, vec3 n){ return abs(n.y) > .7 ? p.xz : vec2(dot(p.xz, normalize(vec2(-n.z,n.x)+1e-5)), p.y); }
+float brick(vec2 uv, vec2 sz, float gap, out float id){ uv /= sz; float r = floor(uv.y); uv.x += .5*mod(r,2.) + h21(vec2(r,3.))*.3; vec2 c = floor(uv), f = fract(uv); id = h21(c); vec2 e = min(f,1.-f)*sz; return smoothstep(0.,gap,min(e.x,e.y)); }
+float cobble(vec2 p, out float id){ vec2 g = floor(p), f = fract(p); float a=8.,b=8.; id=0.; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 o=vec2(i,j); vec2 q=o+.15+.7*vec2(h21(g+o),h21(g+o+7.))-f; float d=dot(q,q); if(d<a){b=a;a=d;id=h21(g+o+3.);} else if(d<b) b=d; } return smoothstep(.02,.16,sqrt(b)-sqrt(a)); }
+vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
+  vec3 sum = vec3(0.); spec = vec3(0.); if (uLampOn < .01) return sum;
+  vec2 q = (vec2(P.x,-P.z)-uGridBox.xy)/uGridBox.zw; if (q.x<0.||q.y<0.||q.x>=1.||q.y>=1.) return sum;
+  ivec2 c = ivec2(q*uGridDim);
+  for (int k=0;k<LAMPS;k++){
+    vec4 ids = texelFetch(uLampGrid, ivec2(c.x*2+k/4,c.y),0); int m = k - (k/4)*4; float id = m==0?ids.x:m==1?ids.y:m==2?ids.z:ids.w; if (id<0.) break;
+    vec4 a = texelFetch(uLampTex, ivec2(int(id),0),0), b = texelFetch(uLampTex, ivec2(int(id),1),0);
+    vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
+    float front = a.w > 1.5 && a.w < 2.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
+    float down = mix(.25,1.,smoothstep(-.35,.5,L.y));
+    float at = b.z*front*down/(d2+.8)*max(0.,1.-d2/1150.);
+    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.74,.42) : vec3(1.,.66,.32);
+    float nl = max(0.,dot(N,L)*.85+.15);
+    sum += col*at*nl; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
+  }
+  return sum*uLampOn;
+}`;
+
+const SURFACE = /* glsl */`
+int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRough = .9, sBump = 0.; vec4 nA = tri(WP,wn,.021), nB = tri(WP,wn,.23), nC = tri(WP,wn,1.1); float id = 0.; vec3 base = diffuseColor.rgb;
+if (kd==0) { // lime plaster: sun-bleached, rain-streaked, damp at the foot
+  vec2 uv = wallUV(WP,wn); float streak = texture2D(uNoise, vec2(uv.x*.35, uv.y*.02)).g; float pat = smoothstep(.55,.75,nA.r);
+  base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.5,.85,streak)*.55*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.35);
+  base *= mix(.93,1.03,nC.g); sBump = nC.r*.006+nB.g*.012;
+} else if (kd==1) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.62,.3), .03, id); base *= mix(.55,1.,b)*mix(.72,1.18,id)*mix(.8,1.15,nB.r); sBump = b*.02+nC.r*.012; }
+else if (kd==2) { base *= mix(.72,1.08,nB.r)*mix(.82,1.08,nA.g); base = mix(base, vec3(.30,.29,.25), smoothstep(.58,.9,nB.g)*.5); sBump = nC.r*.01; }
+else if (kd==3) { vec2 uv = WP.xz; float r = sin(uv.x*22.)*.5+.5, s = fract(uv.y*2.8); base *= mix(.55,1.1,r)*mix(.75,1.05,s)*mix(.65,1.2,h21(floor(vec2(uv.x*3.5,uv.y*2.8)))); sBump = r*.03; }
+else if (kd==4||kd==10) { vec2 uv = WP.xz; float b = kd==4 ? brick(uv, vec2(.55,.36), .025, id) : brick(uv, vec2(.9,.6), .02, id); base *= mix(.5,1.,b)*mix(.78,1.12,id)*mix(.75,1.12,nB.r); sBump = b*.012+nC.r*.004; sRough = mix(.85,.5,b*nB.g); if(kd==10 && wn.y<.5) base*=.82; }
+else if (kd==5) { base *= mix(.8,1.15,nB.r)*mix(.85,1.15,nC.g); sBump = nC.g*.006; sRough=.85; }
+else if (kd==6) {
+  float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r;
+  vec3 rock = mix(vec3(.30,.27,.235), vec3(.62,.575,.50), smoothstep(.25,.75,strata*.5+nB.r*.5)); rock = mix(rock, vec3(.52,.36,.21), smoothstep(.55,.8,nA.g)*.55); rock *= mix(.62,1.12,nC.r); rock = mix(rock, vec3(.17,.165,.15), smoothstep(.62,.8,nB.g)*.6);
+  vec3 green = mix(vec3(.075,.105,.035), vec3(.19,.20,.075), nB.r); green = mix(green, vec3(.27,.23,.12), smoothstep(.55,.85,nA.g)*.6); green *= mix(.55,1.2,nC.g);
+  float g = smoothstep(.52,.30, sl + (nB.g-.5)*.5 + (nA.b-.5)*.35) * smoothstep(3.,9.,WP.y+nB.r*4.);
+  base = mix(rock, green, g); base = mix(base, base*.38, smoothstep(1.3,.2,WP.y)); sBump = (nC.r*.05+nB.r*.25)*(1.-g*.5);
+} else if (kd==7) { vec2 uv = vec2(atan(WP.z-base.z,WP.x)*1., WP.y*5.); float b = brick(vec2(wallUV(WP,normalize(vec3(wn.x,0.,wn.z)))), vec2(.28,.2), .02, id); base *= mix(.6,1.,b)*mix(.7,1.25,id); sRough=.28; }
+else if (kd==9) { base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
+else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
+diffuseColor.rgb = base;`;
+
+export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = false } = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, vertexColors: true, ...opts });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; varying float vKind; ${surface ? 'attribute float aKind;' : ''} uniform float uTime;`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'};${wind ? ' transformed.x += sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*.03*transformed.y;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : 'float sRough = roughness, sBump = 0.;'}`)
+      .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
+      .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - fade*sign(det)*(hx*r1+hy*r2)); }` : '#include <normal_fragment_maps>')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
+          float occ = 1.-inb*oc.g*.82*smoothstep(-1.,9.,oc.r-vWPos.y); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
+          vec3 wN = inverseTransformDirection(normal, viewMatrix); vec3 sp; vec3 ll = lampLight(vWPos, wN, normalize(cameraPosition-vWPos), roughnessFactor, sp);
+          reflectedLight.directDiffuse += ll*diffuseColor.rgb; reflectedLight.directSpecular += sp*.4; }`);
+  };
+  m.customProgramCacheKey = () => `atrani-${lamps}-${surface}-${wind}`;
+  return m;
+}

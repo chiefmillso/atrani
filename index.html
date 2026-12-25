@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atrani: a walkable town on the Amalfi Coast</title>
+<meta name="description" content="Explore Atrani on foot or by boat, at any hour of the day, in a 3D model built from open map data.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d3044'/><path d='M7 21a9 9 0 0 1 18 0z' fill='%23d9b75a'/><path d='M4 25h24' stroke='%23fff' stroke-width='2'/></svg>">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of Atrani"></canvas>
+<div id="hud" hidden>
+  <header><b>Atrani</b><span id="where"></span></header>
+  <aside id="card" aria-live="polite" hidden><h2></h2><p></p></aside>
+  <div id="hint" aria-live="polite"></div>
+  <canvas id="map" width="380" height="380" aria-label="Map. Click to travel."></canvas>
+  <footer>
+    <div class="seg" role="group" aria-label="How you move"><button data-mode="walk">On foot</button><button data-mode="boat">Boat</button><button data-mode="fly">Fly</button></div>
+    <label class="time"><output id="clock"></output><input id="hour" type="range" min="0" max="24" step="0.05" aria-label="Time of day"></label>
+    <button id="play" aria-pressed="false">Run time</button>
+    <select id="places" aria-label="Go to a place"><option value="">Go to…</option></select>
+    <select id="quality" aria-label="Quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+    <button id="sound" aria-pressed="true">Sound on</button>
+  </footer>
+  <div id="stick" aria-hidden="true"><i></i></div>
+</div>
+<div id="intro">
+  <h1>Atrani</h1>
+  <p id="lede">The smallest town in Italy, between two cliffs on the Amalfi Coast. Walk its stairs, or see it from the water.</p>
+  <div id="load"><i></i></div>
+  <div id="starts" hidden><button data-start="boat">Start at sea</button><button data-start="walk">Start in the piazza</button></div>
+  <p class="keys">Move with WASD or arrows, look with the mouse, hold Shift to go faster. Press E to board or leave the boat, H to hide the controls.</p>
+  <p class="src">Built from Overture Maps and OpenStreetMap data and the Copernicus GLO-30 terrain model. Building heights, facades and interiors are approximations.</p>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body></html>

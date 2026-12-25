@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import { clamp, lerp, smooth } from './util.js';
+const LAT = 40.6359 * Math.PI / 180;
+/** Sun direction (x east, y up, z south) for local summer time on a mid-September day. */
+export function sunDirection(hour) { const dec = 3 * Math.PI / 180, H = ((hour - 12.94) * 15 * Math.PI) / 180; const s = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(H); const e = -Math.cos(dec) * Math.sin(H), n = Math.cos(LAT) * Math.sin(dec) - Math.sin(LAT) * Math.cos(dec) * Math.cos(H); return new THREE.Vector3(e, s, -n).normalize(); }
+// keyframes by sun elevation (degrees): zenith, horizon, glow, sun colour, sun intensity, ambient
+const KF = [
+  [-18, '#03060f', '#0a1222', '#0a1222', '#8fa8d8', .0, .16], [-9, '#0a1734', '#26365c', '#5a4a5c', '#8fa8d8', .0, .26], [-4, '#1b3463', '#7d7f96', '#e08a58', '#ff9a5a', .0, .5], [0, '#345a92', '#c9a99a', '#ff9d55', '#ff8a45', .5, .75],
+  [6, '#3f74b5', '#dcc7ad', '#ffc98a', '#ffb070', 2.4, .9], [18, '#3a78c4', '#c4d6e4', '#ffe9c8', '#ffdcb0', 4.0, 1.0], [50, '#2c6cc0', '#a9c9e6', '#fff6e4', '#fff1dc', 4.8, 1.05]];
+export function atmosphere(el) { let i = 0; while (i < KF.length - 2 && el > KF[i + 1][0]) i++; const a = KF[i], b = KF[i + 1], t = clamp((el - a[0]) / (b[0] - a[0])), C = (k) => new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t); return { zenith: C(1), horizon: C(2), glow: C(3), sun: C(4), sunI: lerp(a[5], b[5], t), amb: lerp(a[6], b[6], t), night: 1 - smooth(-7, 1.5, el) }; }
+
+export class Sky {
+  constructor() {
+    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: new THREE.Vector3(.35, .42, .62).normalize() }, uNight: { value: 0 }, uDisc: { value: 1 }, uTime: { value: 0 }, uTown: { value: 0 } };
+    const m = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position = p.xyww; }`,
+      fragmentShader: `varying vec3 vD; uniform vec3 uZen,uHor,uGlow,uSun,uMoon; uniform float uNight,uDisc,uTime;
+      float h(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); } float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n2(p); p=p*2.03+7.; a*=.5; } return s; }
+      void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); float s=max(dot(d,uSun),0.);
+        vec3 c = mix(uHor,uZen,pow(1.-pow(1.-y,3.2),.75)); float az = pow(max(dot(normalize(d.xz),normalize(uSun.xz)),0.),2.5);
+        c = mix(c,uGlow,az*exp(-y*6.5)*.72*(1.-uNight*.6)); c += uGlow*(pow(s,9.)*.16+pow(s,90.)*.45)*uDisc;
+        vec2 q=d.xz/(d.y+.16)*1.1; float cl = smoothstep(.5,.86,fb(q*vec2(1.,2.3)+uTime*.002)); vec3 cc = mix(uHor*1.12+uGlow*.22, uGlow*1.35, pow(s,3.)*.7); c = mix(c,cc,cl*.5*smoothstep(.02,.3,d.y)*(1.-uNight*.75));
+        c += uDisc*smoothstep(.99985,.99993,s)*uGlow*24.;
+        if(uNight>.02){ vec3 g=floor(d*210.); float r=h(g); vec3 f=fract(d*210.)-.5; c += uNight*uNight*step(.9965,r)*smoothstep(.42,.0,length(f))*(.35+.9*h(g+3.))*mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+9.))*smoothstep(.02,.22,d.y)*(1.-cl);
+          float mo=dot(d,uMoon); c += uNight*(smoothstep(.99990,.99994,mo)*vec3(2.6,2.5,2.2) + pow(max(mo,0.),220.)*.09*vec3(.8,.9,1.)); }
+        gl_FragColor=vec4(max(c,0.),1.); }` });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
+    this.envScene = new THREE.Scene(); this.envMesh = new THREE.Mesh(this.mesh.geometry, m); this.envMesh.frustumCulled = false; this.envScene.add(this.envMesh);
+  }
+  update(dir, A) { const u = this.u; u.uZen.value.copy(A.zenith); u.uHor.value.copy(A.horizon); u.uGlow.value.copy(A.glow); u.uSun.value.copy(dir); u.uNight.value = A.night; u.uDisc.value = smooth(-3, 1, dir.y * 57.3); }
+}

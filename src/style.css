@@ -1,0 +1,25 @@
+:root { --ink: #f4efe4; --deep: #0b2a3a; --line: rgb(244 239 228 / .22); --gold: #e2bd62; font: 500 16px/1.4 'Alegreya Sans', sans-serif; color: var(--ink); }
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; } #hud > * { pointer-events: auto; }
+header { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 24px; text-shadow: 0 1px 8px rgb(0 0 0 / .55); pointer-events: none !important; }
+header b { font: 400 30px/1 'Alegreya Sans SC'; display: block; } #where { font-size: 17px; }
+footer { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 10px; background: rgb(11 42 58 / .86); border-radius: 10px; max-width: calc(100vw - 24px); }
+button, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 7px; height: 36px; padding: 0 12px; cursor: pointer; white-space: nowrap; } select option { color: #111; }
+button:hover, select:hover { border-color: var(--ink); } :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.seg { display: flex; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 7px 0 0 7px; margin: 0; } .seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--deep); }
+.time { display: flex; align-items: center; gap: 10px; } #clock { width: 46px; font-variant-numeric: tabular-nums; font-size: 18px; } #hour { width: 230px; accent-color: var(--gold); }
+#map { position: absolute; top: 18px; right: 18px; width: 190px; height: 190px; border-radius: 10px; cursor: pointer; }
+#card { position: absolute; left: 24px; top: 92px; width: min(330px, calc(100vw - 48px)); padding: 14px 18px 16px; background: rgb(11 42 58 / .86); border-radius: 10px; pointer-events: none !important; }
+#card h2 { font: 400 23px/1.15 'Alegreya Sans SC'; margin: 0 0 6px; } #card p { margin: 0; }
+#hint { position: absolute; bottom: 90px; width: 100%; text-align: center; font-size: 18px; text-shadow: 0 1px 6px #000; pointer-events: none !important; }
+#intro { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(24px, 6vw, 80px); background: linear-gradient(to top, rgb(7 27 38 / .92), rgb(7 27 38 / .25) 70%, transparent); transition: opacity .6s; }
+#intro.off { opacity: 0; pointer-events: none; } #intro h1 { font: 400 clamp(64px, 13vw, 168px)/.8 'Alegreya Sans SC'; margin: 0 0 22px -5px; } #intro p { margin: 0 0 22px; max-width: 54ch; } #lede { font-size: 22px; }
+#starts { display: flex; gap: 12px; margin-bottom: 24px; } #starts button { height: 50px; padding: 0 24px; font-size: 19px; } #starts button:first-child { background: var(--ink); color: var(--deep); }
+#intro .src { opacity: .75; font-size: 14px; margin: 0; } #load { width: 260px; height: 3px; background: var(--line); margin-bottom: 26px; } #load i { display: block; height: 100%; width: 4%; background: var(--gold); transition: width .3s; } #load.done { display: none; }
+#stick { display: none; position: absolute; left: 26px; bottom: 150px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--line); background: rgb(11 42 58 / .35); touch-action: none; } #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); opacity: .8; }
+@media (pointer: coarse) { #stick { display: block; } .keys { display: none; } }
+@media (max-width: 900px) { footer { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); } #map { width: 120px; height: 120px; } #hour { width: 150px; } #sound, #quality, #play { display: none; } #stick { bottom: 130px; } #lede { font-size: 19px; } }
+@media (prefers-reduced-motion: reduce) { #intro { transition: none; } }
