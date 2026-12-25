@@ -161,7 +161,7 @@ def cliffs(H, X, Y, clear):
     # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
     gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
     h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 46, 122
-    c = lo + (hi - lo) / (1 + np.exp(-(h - 82) / 8.5)); w = np.clip((clear - 12) / 18, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
+    c = lo + (hi - lo) / (1 + np.exp(-(h - 82) / 4.2)); w = np.clip((clear - 12) / 18, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
     return H + (c - H) * w * .92
 H = cliffs(H, X, Y, clear)
 fix = np.full(H.shape, np.nan)
@@ -201,7 +201,7 @@ m = np.isnan(fix) & (shapely.distance(coll.buffer(-2.3), PT) > .1) & (shapely.di
 shore = (~sea) & (dl <= ST * 1.01) & np.isnan(fix); fix[shore] = .1 + dl[shore] * .3
 # ---------- headland below the Collegiata, laid out from photographs ----------
 # Three large arches (dark opening at the bend, one round a rock pillar, one on the seaward corner), and a flat concrete quay along the foot of the wall.
-def on_deck(x): i = next(i for i in range(len(deck) - 1) if deck[i, 0] <= x < deck[i + 1, 0] and deck[i, 1] < 9); return cum[i] + (cum[i + 1] - cum[i]) * (x - deck[i, 0]) / (deck[i + 1, 0] - deck[i, 0])
+def on_deck(x): i = next(i for i in range(len(deck) - 1) if deck[i, 0] <= x < deck[i + 1, 0] and deck[i, 1] < 9); return cum_deck[i] + (cum_deck[i + 1] - cum_deck[i]) * (x - deck[i, 0]) / (deck[i + 1, 0] - deck[i, 0])
 def seaside(t, off):
     a, b = (np.array(DL.interpolate(v).coords[0]) for v in (t - .5, t + .5)); d = (b - a) / np.hypot(*(b - a)); n = np.array([d[1], -d[0]]); return (a + b) / 2 + n * off
 RAMP = [(on_deck(64.5), 4.0), (on_deck(89.5), 4.4), (on_deck(107.5), 3.7)]; QZ = 2.9
@@ -363,9 +363,9 @@ for g, p in load('building'):
         if incore:
             q = q.difference(opens).difference(roadclear)
             q = unary_union([r.buffer(-.25).buffer(.25, join_style='mitre') for r in polys(q)])
-        big = box(36, 36, 80, 78).contains(c) and g.area > 220
+        big = box(50, 20, 80, 58).contains(c) and g.area > 400   # the pink palazzo beside the church: only its inland half, about 25 m
         for r in polys(q):
-            for cell in cells(r, rnd, 9999 if big else 190 if town else 420):
+            for cell in cells(r, rnd, 400 if big else 190 if town else 420):
                 if cell.area < 7: continue
                 cx = np.array(cell.exterior.coords); gz = (ground if incore else ground2)(cx[:, 0], cx[:, 1]); lo, hi = float(gz.min()), float(gz.max())
                 cc = cell.centroid
@@ -377,7 +377,7 @@ for g, p in load('building'):
                 top = min(top, lo + 24) + rnd.uniform(-.3, .5)
                 # stay clear beneath: highway-side buildings rise above the road
                 rec = dict(z0=round(lo - 1.2, 2), g=round(lo, 2), top=round(top, 2), s=rnd.randrange(1 << 16), t=int(town), c=int(incore))
-                if big: rec['pal'] = 1; rec['top'] = round(max(hi + 9.5, lo + 15.5), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
+                if big and cc.y > c.y: rec['pal'] = 1; rec['top'] = round(max(hi + 6, lo + 14.5), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
                 cut = []
                 if incore:
                     for s in passages:
@@ -397,10 +397,14 @@ for g, p in load('building'):
                     rec['zc'] = round(zc, 2); rec['top'] = round(max(rec['top'], zc + 3.0), 2)
                     rec['low'] = [rings(r2) for r2 in polys(low)]
                 if cell.distance(piazza) < 9: rec['old'] = 2 if box(-6, -14, 20, 3).contains(cc) or (box(-19, -14, 0, -3).contains(cc)) else 1   # weathered cream and faded pink with green shutters, as photographed
+                if rec.get('old') and cell.area > 40: rec['top'] = round(max(rec['top'], rnd.uniform(16.8, 19.4) if rec['old'] == 1 else 15.6), 2)   # the square is closed in by three and four storeys
                 rec['r'] = rings(cell); out.append(rec)
                 if town: walls.append((cell, rec))
 special['beachway'] = dict(road=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(beachway['pts'], beachway['z'])])
 special['rampart'] = dict(arches=[[*map(lambda v: round(float(v), 2), DL.interpolate(t).coords[0]), r] for t, r in RAMP], quay=ring(quay.exterior), z=QZ)
+# long white building against the road wall at the car park (missing from the map, plain in every photograph)
+tc = np.linspace(on_deck(-38.2), on_deck(-23.6), 7); cp = Polygon([seaside(t, 3.45) for t in tc] + [seaside(t, 7.4) for t in tc[::-1]]).buffer(0)
+out.append(dict(z0=2.0, g=3.05, top=11.9, s=4242, t=1, c=1, cp=1, r=[ring(cp.exterior)])); print('car park building', cp.area)
 print('building cells', len(out), 'with passages', sum('zc' in o for o in out), 'special', list(special))
 
 # ---------- lamps ----------
@@ -480,6 +484,7 @@ def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridg
         for u in np.arange(-w, w + .01, gap): f = max(0, 1 - (u / (w + .6)) ** 2) * h * taper; o.append([round(q.x - d[1] * u * taper + rnd.uniform(-.45, .45), 1), round(q.y + d[0] * u * taper + rnd.uniform(-.45, .45), 1), round(rnd.uniform(lo, hi), 2), round(f - .5 + rnd.uniform(-.25, .25), 2)])
     return o
 sr += heap(spit, 4.6, 2.3, .75, 1.25, 1.45) + heap(LineString([(80.5, -43.4), (86, -43.6), (95, -42.4), (104.4, -39.6), (112.3, -28.3), (120, -16.5), (126, -7.5), (125.6, -1)]), 1.9, 1.9, .65, 1.2, 1.4)
+lamps = [l for l in lamps if not cp.buffer(.6).contains(Point(l[0], l[1])) or l[2] > 12]
 W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); import gzip; open(f'{A.out}/terrain.dat', 'wb').write(gzip.compress(bio, 9, mtime=0))  # gzip; the app inflates it itself

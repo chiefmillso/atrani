@@ -13,7 +13,7 @@ export class ScenePass extends Pass {
           float r=min(.9*uP[1][1]*.5/-P.z,.16), n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), o=0.; for(int i=0;i<14;i++){ float t=(float(i)+n)/14.,an=float(i)*2.39996+n*6.283; vec2 s=v+vec2(cos(an)*uR.y/uR.x,sin(an))*r*t; vec3 D=vp(s)-P; float l=dot(D,D); o+=max(0.,dot(N,D)-.02-.0012*-P.z)/(l+.03)*smoothstep(1.9,.5,sqrt(l)); }
           float k=clamp(1.-o*.115,.25,1.); c.rgb*=mix(k,1.,smoothstep(90.,320.,-P.z)); }
       #endif
-        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.32)); c.rgb=pow(c.rgb/.42,vec3(1.16))*.42; gl_FragColor=c; }` }));
+        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.42)); c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; gl_FragColor=c; }` }));
   }
   setSize(w, h) { this.rt.setSize(w, h); this.u.uR.value.set(w, h); }
   render(r, write) { r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.camera); r.setRenderTarget(this.renderToScreen ? null : write); this.q.render(r); }

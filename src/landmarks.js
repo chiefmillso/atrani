@@ -13,13 +13,13 @@ export function buildLandmarks(W, T, vis, col, inst) {
   W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both); for (const r of W.breakwaters) both((g) => rocks(r, g));
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) g.box(a, b, -4, .3 + rnd() * 1.5, 2 + rnd() * 1.4, 2 + rnd() * 1.2, rnd() * 3, hex(['#8f897d', '#7d786e', '#9c968a'][Math.floor(rnd() * 3)]), K.STONE); } }
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) boulder(g, a, b, -2.6 + rnd() * .5, 1.1 + rnd() * .9, rnd, hex(['#7f796e', '#6d685f', '#8c867a'][Math.floor(rnd() * 3)]), K.BLOCK); } }
 
 /** Pale limestone blocks along one bank of the Dragone, stepping down to the water. side: +1 when the river lies to the left of the line. */
 function groyne(l, g, T, side) {
   let s = 9 + side; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), C = ['#d6cdbe', '#c4baa9', '#e0d8ca', '#b7ac9b', '#cdc1ae'].map((c) => hex(c)), east = side < 0, put = (x, y, r, dz) => boulder(g, x, y, T.height(x, y) + dz, r, rnd, C[Math.floor(rnd() * 5)], K.BLOCK);
   const row = (o, r0, r1, gap, dz) => { for (let i = 0; i < l.length - 1; i++) { const [a, b] = [l[i], l[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; for (let t = rnd() * .5; t < len; t += gap * (.8 + rnd() * .4)) { const q = o + (rnd() - .5) * .5; put(a[0] + d[0] * t - d[1] * side * q, a[1] + d[1] * t + d[0] * side * q, r0 + rnd() * (r1 - r0), dz + (rnd() - .5) * .25); } } };
-  row(-.5, .5, .85, 1.25, .1); row(.5, .75, 1.15, 1.5, .4); row(1.7, .7, 1.1, 1.45, .3); if (east) { row(-1.4, .6, .95, 1.4, .15); row(.1, .7, 1.05, 1.6, 1); row(2.8, .6, .95, 1.5, .2); }
+  row(0, .45, .95, 1.15, .2); row(1.2, .4, 1.05, 1.2, .25); if (east) { row(.4, .5, 1, 1.3, .75); row(2.2, .35, .9, 1.2, .15); }
 }
 /** Culvert mouth and broad-topped wall along the seaward edge of the car park. */
 function riverMouth(W, vis, both) {
