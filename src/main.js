@@ -22,12 +22,13 @@ import { Boat } from './boat.js';
 import { Ambience } from './audio.js';
 import { bigMap } from './bigmap.js';
 import { buildStains } from './ageing.js';
+import { Bounce } from './bounce.js';
 import { fleetMeshes } from './vehicles.js';
 import { PLACES, NOTES } from './places.js';
 import { Soup, clamp, inRing, smooth, rng } from './util.js';
 
 const $ = (s) => document.querySelector(s), params = new URLSearchParams(location.search);
-const Q = { low: { pr: 1, refl: 512, shadow: 2048, ao: false, lamps: 4, msaa: 2 }, medium: { pr: 1.25, refl: 1024, shadow: 4096, ao: false, lamps: 8, msaa: 4 }, high: { pr: 2, refl: 1536, shadow: 4096, ao: true, lamps: 8, msaa: 4 } };
+const Q = { low: { pr: 1, refl: 512, shadow: 2048, lamps: 4, msaa: 2, ao: 6 }, medium: { pr: 1.25, refl: 1024, shadow: 4096, ao: 9, lamps: 8, msaa: 4 }, high: { pr: 2, refl: 1536, shadow: 4096, ao: 14, lamps: 8, msaa: 4 } };
 const store = { get: (k) => { try { return localStorage.getItem('atrani.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('atrani.' + k, v); } catch { /* private mode */ } } };
 let quality = params.get('q') || store.get('quality') || (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium'); if (!Q[quality]) quality = 'medium';
 const S = { mode: 'boat', hour: +(params.get('t') ?? 17.6), run: false, yaw: 0, pitch: 0, fly: new THREE.Vector3(120, 60, 160), muted: false, started: false, look: 0, hold: 0, frozen: params.has('freeze') };
@@ -67,14 +68,15 @@ const veg = vegetation(W, T, makeMaterial({ roughness: 1 }, { lamps: 4, surface:
 const glow = (() => { const p = [], k = [], hs = []; for (const l of W.lamps) { if (l[5] === 1 || l[5] === 3) { const a0 = Math.atan2(l[4], l[3]); for (const [r, h, a] of CLUSTER) { p.push(l[0] + (a === undefined ? 0 : Math.cos(a0 + a) * r), l[2] + h + .3, -(l[1] + (a === undefined ? 0 : Math.sin(a0 + a) * r))); k.push(.8); } } else { p.push(l[0], l[2] + (l[5] === 0 ? 0 : -.02), -l[1]); k.push(l[5] === 5 ? .28 : l[5] === 6 ? .4 : .9); } } const r = rng(5); for (const b of W.buildings) if (!b.t && r() < .5) { const q = b.r[0][0]; p.push(q[0], b.g + 4, -q[1]); hs[k.length] = r() * .98 + .02; k.push(.8); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(k, 1)); g.setAttribute('house', new THREE.Float32BufferAttribute(k.map((_, i) => hs[i] || 0), 1)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { awake: shared.uAwake, on: shared.uLampOn, h: { value: 900 } }, vertexShader: 'attribute float k,house; uniform float awake; varying float vk; varying float vf; uniform float h,on; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); v.z+=.25; gl_Position=projectionMatrix*v; float s=.42*k*h/-v.z; vf=min(1.,s/2.2); gl_PointSize=on<.02||house>awake?0.:max(2.2,s); vk=k; }', fragmentShader: 'varying float vk,vf; uniform float on; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(1.,.68,.34)*on*vk*9.*exp(-d*d*4.)*sqrt(vf),1.); }' }); const q = new THREE.Points(g, m); q.frustumCulled = false; scene.add(q); return q; })();
 
-const ocean = new Ocean(T, W.special.river, cfg.refl); ocean.u.uNoise.value = shared.uNoise.value; shared.uGnd.value = ocean.u.uCore.value; shared.uGndBox.value.copy(ocean.u.uCB.value); scene.add(ocean.mesh);
+const ocean = new Ocean(T, W.special.river, cfg.refl); ocean.u.uNoise.value = shared.uNoise.value; shared.uGnd.value = ocean.u.uCore.value; shared.uShore.value = ocean.u.uShore.value; shared.uGndBox.value.copy(ocean.u.uCB.value); scene.add(ocean.mesh, ocean.surf);
 const boatMat = makeMaterial({ roughness: .45 }, { lamps: 4, surface: false }); boatMat.side = THREE.DoubleSide; const boat = new Boat(boatMat, T); scene.add(boat.mesh);
 const moored = [[30, -92, .4], [52, -74, 1.9], [74, -96, 2.6], [22, -112, .9], [92, -70, -.4], [-38, -168, 1.2], [-46, -176, 1.3], [-52, -186, 1.1], [-12, -164, 1.3], [2, -160, 1.4], [16, -156, 1.2], [-58, -197, 1.2], [30, -152, 1.3]].map(([x, y, h], i) => { const b = new Boat(boatMat, T); b.x = x; b.z = -y; b.h = h; b.mesh.position.set(x, 0, -y); scene.add(b.mesh); return b; }); await progress(88);
 const rockCol = rock.geometry.toNonIndexed(); const colGeo = mergeGeometries([col.geometry(), rockCol]); const walker = new Walker(colGeo, T), sound = new Ambience(); await progress(96);
 
 // ---- post ----
-const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); comp.addPass(new ScenePass(scene, camera, { samples: cfg.msaa, ao: cfg.ao }));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .55, 1.0); comp.addPass(bloom); comp.addPass(new OutputPass());
+const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); const main = new ScenePass(scene, camera, { samples: cfg.msaa, ao: cfg.ao }); main.instant = S.frozen; comp.addPass(main); const bounce = new Bounce(scene); let bounceHour = -9;
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .55, 1.0); comp.addPass(bloom); const out = new OutputPass(); out.material.fragmentShader = out.material.fragmentShader.replace(/}\s*$/, `  { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), m = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), l = dot(gl_FragColor.rgb, vec3(.3, .6, .1)); gl_FragColor.rgb += (m - .5) * .022 * (1. - l * .6) + (n - .5) / 255.; } // fine sensor grain, which also hides banding in the sky
+}`); comp.addPass(out);
 function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, Q[quality].pr); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); comp.setPixelRatio(pr); comp.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 76 : 62; camera.updateProjectionMatrix(); glow.material.uniforms.h.value = h * pr * .8; } addEventListener('resize', resize); resize();
 sun.shadow.mapSize.set(cfg.shadow, cfg.shadow);
 
@@ -83,13 +85,13 @@ const hands = (() => { const c = W.special.birecto.clock, g = new THREE.Group(),
   g.position.set(c.at[0], c.at[2], -c.at[1]); g.rotation.y = c.a; const r = { hour: hand(.54, .1, .085, 0), minute: hand(.84, .14, .055, .008) }; scene.add(g); return r; })();
 function setHands() { hands.minute.rotation.z = -(S.hour % 1) * Math.PI * 2; hands.hour.rotation.z = -(S.hour % 12) / 12 * Math.PI * 2; }
 
-let lastHour = -9;
+const KEY = (night, el) => THREE.MathUtils.lerp(.2, .035, night) * (el > 0 && el < 14 ? .55 + .45 * el / 14 : 1); let lastHour = -9;
 function applyTime(force) {
   if (!force && Math.abs(S.hour - lastHour) < .02) { setHands(); return; } lastHour = S.hour; const d = sunDirection(S.hour), el = Math.asin(d.y) * 57.3, A = atmosphere(el); sky.update(d, A);
-  const night = A.night, moon = sky.u.uMoon.value; const useMoon = el < -5; sun.position.copy(useMoon ? moon : d).multiplyScalar(700).add(sun.target.position); if (!useMoon && d.y < .03) sun.position.y = sun.target.position.y + 21; sun.color.copy(useMoon ? new THREE.Color('#9db4e0') : A.sun); sun.intensity = useMoon ? .16 * smooth(-5, -11, el) : A.sunI;
-  scene.environmentIntensity = A.amb * .78; fill.intensity = .5 * smooth(-4, 12, el); const old = envRT; envRT = pm.fromScene(sky.envScene, 0, .1, 10); scene.environment = envRT.texture; old?.dispose();
+  const night = A.night, moon = sky.u.uMoon.value; const useMoon = el < -5; sun.position.copy(useMoon ? moon : d).multiplyScalar(700).add(sun.target.position); if (!useMoon && d.y < .03) sun.position.y = sun.target.position.y + 21; sun.color.copy(useMoon ? new THREE.Color('#9db4e0') : A.sun); sun.intensity = useMoon ? .16 * smooth(-5, -11, el) : A.sunI * (1 + .42 * smooth(4, 24, el));
+  scene.environmentIntensity = A.amb * .78; fill.intensity = .2 * smooth(-4, 12, el); const old = envRT; envRT = pm.fromScene(sky.envScene, 0, .1, 10); scene.environment = envRT.texture; old?.dispose();
   scene.fog.color.copy(A.horizon).lerp(A.zenith, .25); scene.fog.density = 1.05e-4; ocean.u.uFogC.value.copy(scene.fog.color); ocean.u.uFogD.value = 1.05e-4; ocean.u.uSun.value.copy(useMoon ? moon : d).normalize(); ocean.u.uSunC.value.copy(sun.color).multiplyScalar(useMoon ? .12 : A.sunI); ocean.u.uAmb.value = THREE.MathUtils.lerp(clamp(.18 + el / 26, .1, 1), .035, night);
-  shared.uNight.value = night; { const h = S.hour % 24; shared.uAwake.value = h > 12 ? 1 : h < 4.5 ? 1 - .93 * smooth(0, 1.75, h) : .07 + .93 * smooth(4.5, 7, h); } setHands(); shared.uLampOn.value = S.hour > 12 ? smooth(2.5, -1.5, el) : smooth(-1, -4.5, el); renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 1.9, night) * (1 + 1.5 * Math.exp(-(((el + 1) / 5) ** 2))); bloom.strength = .08 + night * .07; bloom.threshold = 1.9 - night * .9; renderer.shadowMap.needsUpdate = true;
+  shared.uNight.value = night; { const h = S.hour % 24; shared.uAwake.value = h > 12 ? 1 : h < 4.5 ? 1 - .93 * smooth(0, 1.75, h) : .07 + .93 * smooth(4.5, 7, h); } setHands(); shared.uLampOn.value = S.hour > 12 ? smooth(2.5, -1.5, el) : smooth(-1, -4.5, el); renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0 + .14 * smooth(4, 24, el), 1.9, night) * (1 + 1.5 * Math.exp(-(((el + 1) / 5) ** 2))); bloom.strength = .08 + night * .07; bloom.threshold = 1.9 - night * .9; renderer.shadowMap.needsUpdate = true; shared.uSunDir.value.copy(d); shared.uSunGlow.value.copy(A.glow).multiplyScalar(smooth(-6, 2, el)); main.u.uKey.value = KEY(night, el); if (force || Math.abs(S.hour - bounceHour) > .12) { bounceHour = S.hour; bounce.update(renderer, [ocean.mesh, ocean.surf, sky.mesh, glow]); }
   const h = Math.floor(S.hour % 24), m = Math.floor((S.hour % 1) * 60); $('#clock').value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; $('#hour').value = S.hour;
 }
 
