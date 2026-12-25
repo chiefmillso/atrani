@@ -8,7 +8,7 @@ const LANCET = [[-29.4, 73.6], [-20.8, 67.5]], EAST = [[-11.1, 56.4], [-9.1, 48.
 const seg = (x, y, [a, b], r) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); return t > -.02 && t < 1.02 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < r; };
 /** Openings the house builder leaves out because they are drawn here. */
 export const dogiFront = (x, y, z) => (z < 17.2 && seg(x, y, LANCET, .8)) || LONG.some((l) => seg(x, y, l, .9)) || (z < 11.6 && x < -16.4 && x > -24 && y > 41 && y < 55) || (y > 41 && y < 46 && x < -14 && x > -20.6);
-export function tintDogi(W) { const T = [[-25, 73.5, '#e9d3a4'], [-26, 57, '#efebe1'], [-36, 69, '#eee9dd'], [-5, 56, '#efebe1'], [-16, 70, '#e6d6b4'], [-35, 82, '#e7cf94'], [-18, 40, '#e3cf9c'], [30, 13, '#f3efe7'], [-140, 179, '#f1ede2'], [-133, 162, '#f0ebde'], [-149, 196, '#f3f0e8'], [-110, 178, '#efe3c0'], [-104, 170, '#ede0bd'], [-143, 281, '#e2bf72']]; for (const b of W.buildings) for (const [x, y, c] of T) if (inRing(x, y, b.r[0])) b.tint = c; }
+export function tintDogi(W) { const T = [[-25, 73.5, '#e9d3a4'], [-26, 57, '#efebe1'], [-36, 69, '#eee9dd'], [-5, 56, '#efebe1'], [-16, 70, '#e6d6b4'], [-35, 82, '#e7cf94'], [-18, 40, '#e3cf9c'], [30, 13, '#f3efe7'], [-140, 179, '#f1ede2'], [-133, 162, '#f0ebde'], [-149, 196, '#f3f0e8'], [-110, 178, '#efe3c0'], [-104, 170, '#ede0bd'], [-143, 281, '#e2bf72'], [-13, 1, '#e6c78f']]; for (const b of W.buildings) for (const [x, y, c] of T) if (inRing(x, y, b.r[0])) b.tint = c; }
 
 export function buildDogi(W, T, vis, col, inst) {
   const both = (f) => { f(vis); f(col); }, R = rng(77), S70 = W.streets.find((s) => s.n === 'Via dei Dogi' && !s.cov && Math.abs(s.p.at(-1)[1] - 46.1) < .5), P = S70.p;
