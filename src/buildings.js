@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Soup, hex, rng, inRing } from './util.js';
 import { K } from './materials.js';
 
-const WALLS = ['#f0ebe0', '#ede6d8', '#f3efe6', '#e9e2d2', '#efe9dc', '#e6dcc4', '#ecdcae', '#e6c98d', '#e3b98a', '#dfa98c', '#e8c3ae', '#d99f73', '#f1ead2', '#dfd7c9'].map(hex);
+const WALLS = ['#f7f5f0', '#f4f1ea', '#f8f6f1', '#f1ece1', '#f5f2ec', '#ece4d2', '#ecdcae', '#e6c98d', '#e3b98a', '#dfa98c', '#e8c3ae', '#d99f73', '#f1ead2', '#dfd7c9'].map(hex);
 const SHUT = ['#3e5a45', '#4a3626', '#5d4630', '#2f4a3b', '#6f7f78', '#7a5a3a', '#38505a'].map((h) => new THREE.Color(h));
 const OLD = ['#e6d6b6', '#e9dcc2', '#eadfca', '#dfcba6', '#e3b3a0', '#ece5d6'].map(hex), GREENS = new THREE.Color('#1c5a47');
 const ROOFC = hex('#b9b2a4'), VAULT = hex('#cfc9bc'), TILE = hex('#a8623f'), TERR = hex('#a77a5e');
