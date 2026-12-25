@@ -104,6 +104,15 @@ for s in segs:
     if s['cls'] == 'footway' and np.hypot(*(q_ - [-108.5, 161]).T).min() < 3 and np.hypot(*(q_ - [-96, 148]).T).min() < 4:
         backpath = q_
         for i in s['n']: add([(i, 1)], PLAYZ, 14)
+# the coast road beyond the tunnel towards Amalfi: an even grade round the cape (the elevation model follows the cliff tops there)
+for s in highway:
+    q_ = np.asarray(s['pts'])
+    if not s['cov'] and q_[:, 0].max() < -115 and q_[:, 0].min() > -380 and q_[:, 1].max() < -160:
+        c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(q_, axis=0).T))]; c_ = c_ if q_[0, 0] > q_[-1, 0] else c_[-1] - c_
+        for i, t in zip(s['n'], c_): add([(i, 1)], float(np.interp(t, [0, 90, 190, c_.max()], [12.5, 14.0, 13.6, 9.5])), 40)
+# steps up to the Carmine: a broad flight that levels out along the church front
+for q_, h_ in (((-79, 197), 78.3), ((-81, 201), 80.0), ((-82, 209), 82.9), ((-78, 213), 83.1), ((-73, 218), 84.4)):
+    i = int(np.argmin(np.hypot(*(P - np.array(q_)).T))); add([(i, 1)], h_, 14)
 z = sparse.linalg.lsqr(sparse.csr_matrix((V, (R, C)), (eq, N)), np.array(Bv), iter_lim=8000)[0]
 z = np.maximum(z, 1.6)
 piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
@@ -139,6 +148,11 @@ for (a, za), (b, zb) in zip(DECKS, DECKS[1:]):
         q = np.asarray(s['pts']); e = lambda i, p: np.hypot(*(q[i] - p)) < 1.2
         if s['cls'] in ('steps', 'footway') and ((e(0, a) and e(-1, b)) or (e(0, b) and e(-1, a))):
             c = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s['z'] = np.interp(c, [0, c[-1]], [za, zb] if e(0, a) else [zb, za]); s['el'] = 1; print('raised walkway', s['cls'], s['z'].round(1).tolist())
+# the painted passage: whitewashed vault from the piazza down to the beach, below the belvedere
+mermaid = min((s for s in segs if s['cov'] and s['name'] != 'Via dei Dogi' and s['cls'] == 'footway'), key=lambda s: LineString(s['pts']).distance(Point(9.5, -8)))
+_q = np.asarray(mermaid['pts']); _c = np.r_[0, np.cumsum(np.hypot(*np.diff(_q, axis=0).T))]; mermaid['z'] = np.interp(_c if _q[0, 1] > _q[-1, 1] else _c[-1] - _c, [0, 9, _c[-1]], [4.6, 3.6, 3.08]); mermaid['w'] = 4.4; print('mermaid', _q.round(1).tolist())
+seasteps = min((s for s in segs if s['cls'] == 'steps' and not s['cov']), key=lambda s: LineString(s['pts']).distance(Point(62, 1)) + LineString(s['pts']).distance(Point(71, -16))); seasteps['w'] = 2.8
+tn = max((s for s in segs if s['cls'] == 'primary' and s['cov'] and np.mean(s['pts'][:, 0]) > -130 and np.mean(s['pts'][:, 0]) < -50), key=lambda s: s['g'].length); print('road tunnel', round(tn['g'].length), 'm')
 open_streets = [s for s in segs if not s.get('el') and not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
 # ---------- lanes run wall to wall: at every point, reach out to the houses on either side ----------
 _b = unary_union([g for g, p in load('building') if g.intersects(box(-200, -60, 130, 230))]); shapely.prepare(_b)
@@ -262,6 +276,10 @@ low_road = next(s for s in open_streets if s['cls'] == 'tertiary' and s['pts'][0
 WZ = 2.75; west = Polygon([(-38.5, -74.8), (-41.9, -89.5), (-43.8, -100), (-39.8, -111), (-34.9, -120.6), (-33.4, -127.3), (-34.9, -134.4), (-38.5, -143), (-42.5, -146.5), (-37, -152), (-30, -149), (-24.8, -141), (-22.6, -130), (-23, -117), (-26.5, -105), (-29, -94), (-29.6, -75)]).difference(LR.buffer(low_road['w'] / 2 + .1)); west = max(getattr(west, 'geoms', [west]), key=lambda g: g.area)
 m = shapely.contains_xy(west.buffer(.8), X, Y) & ~shapely.contains_xy(LR.buffer(low_road['w'] / 2), X, Y); fix[m] = 1.9; sea = sea & ~m
 wwall = [[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(LR.project(Point(-38.5, -143)), LR.project(Point(-39.4, -78.5)), 1.0)]
+yard = Polygon([(81, 17), (107, 15), (107, 28.6), (82, 28.6)]); fix[shapely.contains_xy(yard, X, Y)] = 26.7   # churchyard in front of the Collegiata
+# beach level carries on under the open arches to the foot of the steps that climb to the road
+_sq = np.asarray(seasteps['pts']); _sq = _sq if _sq[0, 0] < _sq[-1, 0] else _sq[::-1]; _sp = _sq[(_sq[:, 0] < 66.5)]
+under = Polygon([*[(a - .15, b - .15) for a, b in _sp], (65, -5.5), (60, -3), (43, -3.5), (41, 3), (46, 8.5), (50, 11)]).buffer(0); fix[shapely.contains_xy(under, X, Y)] = 2.9
 # relax the correction field: exact at fixed cells, decaying to 0 over ~22 m
 ny, nx = H.shape; idx = np.arange(ny * nx).reshape(ny, nx); fx = ~np.isnan(fix)
 k = (ST / 22) ** 2
@@ -291,6 +309,24 @@ print('terrain core', T.shape, T.min(), T.max())
 # ---------- cliffs and sea rocks: 1 m voxels, meshed offline ----------
 from skimage.measure import marching_cubes
 from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, label
+# ---------- the road tunnel: ground is trenched along the bore and the hill above it kept as a separate lid ----------
+tl_ = LineString(tn['pts']); tcum = np.r_[0, np.cumsum(np.hypot(*np.diff(tn['pts'], axis=0).T))]; td, tt = shapely.distance(tl_, pts), shapely.line_locate_point(tl_, pts); within = (tt > .01) & (tt < tl_.length - .01); tz_ = np.interp(tt, tcum, tn['z'])
+m = within & (td < 24) & (~fx | (td < 5)) & ~sea; T[m] = np.maximum(T[m], tz_[m] + 8.6 - np.maximum(0, td[m] - 10) * 1.15 + np.sin(X[m] * .7) * np.cos(Y[m] * .6) * .5); TG = T.copy()
+trench = within & (td < 7.4); T[trench] = tz_[trench] - .35; m = ~within & (td < 6.5); T[m] = np.minimum(T[m], tz_[m] - .2); TG[~trench] = T[~trench]
+# below the junction the ground stays at the level of the low road, behind the masonry, instead of sloping through it
+def seaside_of(L, ref):
+    def side(p):
+        t = shapely.line_locate_point(L, p); a, b = shapely.line_interpolate_point(L, np.maximum(0, t - .5)), shapely.line_interpolate_point(L, np.minimum(L.length, t + .5)); ax_, ay_, bx_, by_ = shapely.get_x(a), shapely.get_y(a), shapely.get_x(b), shapely.get_y(b)
+        return (bx_ - ax_) * (shapely.get_y(p) - ay_) - (by_ - ay_) * (shapely.get_x(p) - ax_)
+    return side(pts) * np.sign(side(shapely.points([ref]))[0]) > 0
+_up = LineString([(-39.4, -134), (-38.7, -128), (-40, -123), (-41.8, -118.5), (-44.5, -114.3), (-47.9, -109.4), (-51.8, -104.9), (-51.2, -98), (-50, -92), (-49, -86), (-47, -80), (-46, -73)])
+_lowline = LineString([p for p in np.asarray(LR.coords) if -141 < p[1] < -70 and p[0] > -45 and np.interp(LR.project(Point(p)), LC, low_road['z']) < 6.6]); _lz = np.interp(shapely.line_locate_point(LR, shapely.line_interpolate_point(_lowline, shapely.line_locate_point(_lowline, pts))), LC, low_road['z'])
+m = seaside_of(_up, (-36, -100)) & (shapely.distance(_up, pts) < 14) & (Y > -133) & (Y < -74) & ~seaside_of(_lowline, (-30, -100)) & (_lz < 6.6); T[m] = np.minimum(T[m], _lz[m] - .25); TG[m] = T[m]
+m = seaside_of(_lowline, (-30, -100)) & (shapely.distance(_lowline, pts) > .8) & (shapely.distance(_lowline, pts) < 6) & (Y > -138) & (Y < -80) & (_lz < 6.6); T[m] = np.minimum(T[m], 1.9); TG[m] = T[m]
+for s in segs:
+    if s['cls'] == 'steps' and np.hypot(*(np.asarray(s['pts']) - [-40, -118]).T).min() < 2: s['deep'] = 1
+_c = trench[:-1, :-1] | trench[1:, :-1] | trench[:-1, 1:] | trench[1:, 1:]; _a = ~within & (td < 9); _c &= ~(_a[:-1, :-1] | _a[1:, :-1] | _a[:-1, 1:] | _a[1:, 1:]); rr, cc_ = np.nonzero(_c); r0, r1, c0, c1 = rr.min(), rr.max() + 2, cc_.min(), cc_.max() + 2
+lid = dict(x0=float(X[0, c0]), y0=float(Y[r0, 0]), nx=int(c1 - c0), h=[round(float(v), 2) for v in TG[r0:r1, c0:c1].ravel()], on=[int(v) for v in np.pad(_c, ((0, 1), (0, 1)))[r0:r1, c0:c1].ravel()]); print('tunnel lid', _c.sum(), 'cells')
 def voxel_cliffs(T, X, Y, clear, soft):
     gy, gx = np.gradient(gaussian_filter(T, .8), ST); sl = np.hypot(gx, gy)
     m = ((sl > .95) & (T > 14)) | ((sl > .5) & (T > .2) & (T <= 14) & (dl < 26)); m &= ~fx & ~bm & (clear > 1.5) & ~soft
@@ -364,7 +400,7 @@ hv, hf_, hl, T = headland(T)
 # the sailors' anchor stands on the outcrop between the quay and the spit; seat it on the rock surface as built
 _r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4]; _top = lambda x, y: max(_r[np.hypot(_r[:, 0] - x, _r[:, 1] - y) < .7][:, 2], default=-9); _p = max(_c, key=lambda p: min(p[2], _top(p[0] + 1.62 * math.cos(4), p[1] + 1.62 * math.sin(4)) + .35)); _q = _r[np.hypot(_r[:, 0] - _p[0], _r[:, 1] - _p[1]) < .8]
 special_anchor = [round(float(v), 2) for v in (_p[0], _p[1], np.percentile(_q[_q[:, 2] > _p[2] - 1.2][:, 2], 60))]; print('anchor', special_anchor, 'top', _p[2])
-rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, clear, (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
+rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, np.where(td < 18, 0, clear), (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
 rock_v, rock_f = simplify(rock_v, rock_f, .5); hv, hf_ = simplify(hv, hf_, .6)
 rock_f = np.concatenate([rock_f, hf_ + len(rock_v)]); rock_v = np.concatenate([rock_v, hv]); ledge = np.concatenate([ledge, hl])
 print('voxel cliffs', len(rock_v), 'vertices', len(rock_f), 'triangles', len(ledge), 'ledge plants')
@@ -372,6 +408,10 @@ print('voxel cliffs', len(rock_v), 'vertices', len(rock_f), 'triangles', len(led
 X2, Y2 = grid(-1200, -960, 1360, 960, 10.0); s2, ds2, dl2 = seafloor(X2, Y2, 10.0)
 T2 = np.maximum(dsm(X2, Y2, 3), 1.2); st2 = np.clip((np.hypot(*np.gradient(T2, 10)) - .4), 0, 1)
 T2 += st2 * fbm(X2, Y2, 70) * 5 * np.minimum(1, dl2 / 50); T2 = np.maximum(T2, 1.2); T2[s2] = -np.minimum(1.5 + ds2[s2] * .11, 40)
+for s in highway:   # a shelf for the coast road where it leaves the fine grid
+    q_ = np.asarray(s['pts'])
+    if not s['cov'] and q_[:, 0].max() < -115 and q_[:, 0].min() > -380 and q_[:, 1].max() < -160:
+        l_ = LineString(q_); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(q_, axis=0).T))]; p_ = shapely.points(X2, Y2); d_ = shapely.distance(l_, p_); r_ = np.interp(shapely.line_locate_point(l_, p_), c_, s['z']); m = (d_ < 13) & (~s2 | (d_ < 6)); T2[m] = r_[m] - .6; m = (d_ >= 13) & (d_ < 40) & ~s2; T2[m] = np.minimum(T2[m], r_[m] + (d_[m] - 9) * 1.5)
 X3, Y3 = grid(-7000, -4500, 11000, 8000, 45.0); T3 = dsm(X3, Y3, 1); T3 = np.where(T3 < .6, -30, T3)
 bio = b''
 def blob(M, X, Y, st):
@@ -385,12 +425,12 @@ def raw(a, t):
 rock = dict(scale=.02, pos=raw(rock_v, '<i2'), idx=raw(rock_f, '<u4'), hole=raw(hole, 'u1'))
 def ground(x, y):
     x, y = np.atleast_1d(x), np.atleast_1d(y)
-    return map_coordinates(T, [(y + 240) / ST, (x + 330) / ST], order=1, mode='nearest')
+    return map_coordinates(TG, [(y + 240) / ST, (x + 330) / ST], order=1, mode='nearest')
 def ground2(x, y): return map_coordinates(T2, [(np.atleast_1d(y) + 960) / 10, (np.atleast_1d(x) + 1200) / 10], order=1, mode='nearest')
 
 # ---------- buildings ----------
 SPECIAL = {'Collegiata di Santa Maria Maddalena': 'collegiata', 'San Salvatore de Birecto': 'birecto', 'Torre dello Ziro': 'ziro',
-           'Santuario di Santa Maria del Bando': 'bando', 'Luna Rossa': 'skip', 'Duomo di Amalfi': 'duomo'}
+           'Santuario di Santa Maria del Bando': 'bando', 'Luna Rossa': 'skip', 'Duomo di Amalfi': 'duomo'}   # the Carmine has no name on its footprint, so it is picked out by position below
 passages = [s for s in segs if s['cov']]
 opens = unary_union([LineString(s['pts']).buffer(s['w'] / 2 - .15, cap_style='flat') for s in segs if not s['cov'] and not s['bridge']])
 opens = opens.union(stair_zone)
@@ -408,6 +448,7 @@ for g, p in load('building'):
     if not g.intersects(region): continue
     kind = SPECIAL.get(name(p)); c = g.centroid; incore = core.contains(c)
     if kind == 'skip': continue
+    if g.distance(Point(-86, 216)) < 1 and g.area > 150: carmine = ring(polys(g)[0].exterior); continue
     if kind:
         zz = (ground if incore else ground2)(c.x, c.y)[0]
         special[kind] = dict(ring=ring(polys(g)[0].exterior), z=round(float(zz), 2), c=[round(c.x, 2), round(c.y, 2)])
@@ -444,11 +485,15 @@ for g, p in load('building'):
                             c0, c1 = np.array(L.coords[0]), np.array(L.coords[-1]); v = (c1 - c0) / np.hypot(*(c1 - c0)); B_ = LineString([c0 - v * 1.2, c1 + v * 1.2]).buffer(2.6, cap_style='flat')
                             if B_.intersection(cell).area > 1 and cc.y < -4.5: cut.append((B_, 0, 9.15))
                             continue
+                        if s is mermaid:
+                            a_, b_ = np.array([7.5, -1.5]), np.array([9.98, -11.25]); B_ = LineString([a_ - (b_ - a_) * .1, b_ + (b_ - a_) * .1]).buffer(2.35, cap_style='flat')
+                            if B_.intersection(cell).area > 1 and cc.y < 2: cut.append((B_, 0, 8.6))
+                            continue
                         if L.intersects(cell):
                             cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; I = L.intersection(cell)
                             zs = [np.interp(L.project(Point(a)), cum, s['z']) for part in getattr(I, 'geoms', [I]) for a in part.coords]
-                            h = 5.0 if s['cls'] in ('primary',) else 3.4 if s['w'] > 4 else 2.75
-                            cut.append((L.buffer(s['w'] / 2 - (.0 if s['w'] > 4 else .2), cap_style='square'), min(zs), max(zs) + h))
+                            h = 8.2 if s['cls'] in ('primary',) else 3.4 if s['w'] > 4 else 2.75
+                            cut.append((L.buffer(5.6, cap_style='flat') if s['cls'] == 'primary' else L.buffer(s['w'] / 2 - (.0 if s['w'] > 4 else .2), cap_style='square'), min(zs), max(zs) + h))
                 if cut:
                     zc = max(k for _, _, k in cut); low = cell
                     for bf, _, _ in cut: low = low.difference(bf)
@@ -488,7 +533,7 @@ for s in sorted(segs, key=lambda s: -s['w']):
         if not far_enough(p.x, p.y, zz + 3, gap): continue
         q = L.interpolate(min(t + .5, L.length)); o = L.interpolate(max(0, t - .5)); d = np.array([q.x - o.x, q.y - o.y]); d /= np.hypot(*d) + 1e-9; nrm = np.array([-d[1], d[0]])
         if s['cov']:
-            lamps.append([p.x, p.y, zz + (4.6 if s['cls'] == 'primary' else 2.45), 0, 0, 2]); continue
+            lamps.append([p.x, p.y, zz + (5.85 if s['cls'] == 'primary' else 2.95 if s is mermaid else 2.45), 0, 0, 2]); continue
         if s['cls'] in ('primary', 'tertiary') or s['bridge']:
             e = np.array([p.x, p.y]) + nrm * -(s['w'] / 2 + .35); lamps.append([*e, zz + 4.1, *nrm, 1]); continue
         i = tree.nearest(p); w = nearest_points(walls[i][0].exterior, p)[0]; dv = np.array([p.x - w.x, p.y - w.y]); dd = np.hypot(*dv)
@@ -521,6 +566,8 @@ bl = LineString(beachway['pts']); lamps = [l for l in lamps if not (l[5] == 2 an
 for t in (1.6, 4.4, 7.2):
     q, q1 = bl.interpolate(t), bl.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]) / .3; zz = float(np.interp(q.y, *zip(*sorted((float(a[1]), float(b)) for a, b in zip(beachway['pts'], beachway['z'])))))
     for sg in (-1, 1): o = np.array([d[1], -d[0]]) * sg; lamps.append([q.x + o[0] * 2.12, q.y + o[1] * 2.12, zz + .12, *o, 5])
+lamps = [l for l in lamps if not (yard.buffer(1).contains(Point(l[0], l[1])) and l[2] > 26) and not (td_ := Point(l[0], l[1])).distance(tl_) < 6.5 or l[5] == 2]
+lamps += [[106.1, 19.7, 26.95 + 4.1, 1, 0, 1], [106.1, 26.3, 26.95 + 4.1, 1, 0, 1], [83.4, 17.9, 31.6, 0, 1, 2], [96.4, 18.2, 31.6, 0, 1, 2], [-75.3, 214.3, 86.6, -.7, .7, 0], [-51.2, -111.8, 12.7 + 4.1, 0, 1, 1]]
 lamps = [[round(float(v), 2) for v in l] for l in lamps]
 print('lamps', len(lamps))
 
@@ -542,6 +589,7 @@ for a, b_ in inside(core, 4.0, rnd, .5):
     if occupied.contains(Point(a, b_)) or ocean.contains(Point(a, b_)): continue
     e = 2; sl = math.hypot(*(ground(a + e, b_) - ground(a - e, b_)), *(ground(a, b_ + e) - ground(a, b_ - e))) / 4
     if hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
+    if Point(a, b_).distance(tl_) < 11 or Point(a, b_).distance(Polygon(carmine)) < 4 or math.hypot(a + 80, b_ - 203) < 9 or yard.distance(Point(a, b_)) < 4: continue
     if ground(a, b_)[0] < 5 or sl > 1.9 or rnd.random() < sl * .33: continue
     bush.append([round(a, 1), round(b_, 1)])
 groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'LineString' and g.intersects(core)]
@@ -550,11 +598,15 @@ groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, 
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
 UC = LR.project(Point(-41, -138)); _pp = playsq.buffer(-1).difference(LineString(backpath).buffer(3.2)); _pp = max(getattr(_pp, 'geoms', [_pp]), key=lambda g: g.area); special['squares'] = [dict(ring=ring(terrace.exterior), z=TZ), dict(ring=ring(playsq.exterior), z=PLAYZ, play=ring(_pp.exterior))]; special['belvedere'] = ring(belv.exterior); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
+special['tunnel'] = dict(p=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(tn['pts'], tn['z'])], lid=lid); special['carmine'] = dict(front=[[-86.5, 206.1], [-76.5, 217.5]], z=83.12); special['seasteps'] = [[round(float(v), 2) for v in (*a, b)] for a, b in zip(seasteps['pts'], seasteps['z'])]
+for o in out:
+    q_ = np.mean(np.array(o['r'][0]), axis=0)
+    if 82 < q_[0] < 109 and 28 < q_[1] < 50: o['cream'] = 2   # the white convent buildings facing the Collegiata
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
-          cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {}), **({'wl': [round(float(v), 2) for v in s['wl']], 'wr': [round(float(v), 2) for v in s['wr']]} if 'wl' in s else {})) for s in segs]
+          cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {}), **({'deep': 1} if s.get('deep') else {}), **({'wl': [round(float(v), 2) for v in s['wl']], 'wr': [round(float(v), 2) for v in s['wr']]} if 'wl' in s else {})) for s in segs]
 cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and q.y > -4 and rnd.random() < .75]
 def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridge
     o = []
