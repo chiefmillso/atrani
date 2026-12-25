@@ -3,7 +3,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -110,14 +110,16 @@ else if (kd==16) { vec2 uv = wallUV(WP,wn); float b = cobble(uv*vec2(3.6,4.6)+(n
 else if (kd==18) { vec2 uv = mat2(.7071,-.7071,.7071,.7071)*WP.xz; float b = brick(uv, vec2(.82,.4), .022, id); // chiselled lava slabs laid on the diagonal, pale joints
   base = vec3(.192,.178,.160)*mix(.78,1.22,id)*mix(.72,1.2,nB.r)*mix(.62,1.3,texture2D(uNoise,WP.xz*2.7).b); base = mix(vec3(.30,.285,.26)*mix(.7,1.1,nB.g), base, b); base = mix(base, base*.6, smoothstep(.62,.85,nA.g)*.5); sBump = b*.006+nC.r*.008; sRough = .82; }
 else if (kd==14) { // piazza: dark setts, white fish-scale arcs and an eight-pointed star
-  float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); base = vec3(.135,.112,.108)*mix(.5,1.,cb)*mix(.75,1.3,id)*mix(.75,1.2,nB.r); float white = 0.;
+  float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); base = mix(vec3(.15,.118,.096), vec3(.125,.115,.108), step(.6,fract(id*7.3)))*mix(.42,1.,cb)*mix(.7,1.35,id)*mix(.75,1.2,nB.r); float white = 0.;
   vec2 dir = vec2(.84,.54), p = vec2(dot(m,vec2(-dir.y,dir.x)), -dot(m,dir))/1.35; float r0 = ceil(p.y/.5)+1.;
   for (int j=0;j<4;j++) { float r = r0-float(j); float cx = floor(p.x - .5*mod(r,2.) + .5) + .5*mod(r,2.); float d = length(p-vec2(cx,r*.5)); if (d<.5) { white = smoothstep(.468,.478,d+(nC.r-.5)*.012); break; } }
   vec2 s = m-vec2(4.,3.2); float R = length(s); if (R<2.6) { white = smoothstep(2.5,2.52,R); float a = atan(s.y,s.x)+.5; for (int k=0;k<2;k++) { float L = k==0?2.35:1.35, b = abs(mod(a+float(k)*.7854+.7854,1.5708)-.7854); vec2 q = R*vec2(cos(b),sin(b)); white = max(white, 1.-smoothstep(-.012,.012, q.y-.3*(1.-q.x/L)*smoothstep(-.1,.25,q.x))); } }
-  base = mix(base, vec3(.47,.455,.42)*mix(.6,1.,cb)*mix(.7,1.1,nB.g), white*mix(.85,.12,smoothstep(.42,.68,nB.r*.5+nA.g*.3+nC.r*.2))); sBump = cb*.01; sRough = mix(.9,.55,cb*nB.g); }
+  base = mix(base, vec3(.47,.455,.42)*mix(.6,1.,cb)*mix(.7,1.1,nB.g), white*mix(.85,.12,smoothstep(.42,.68,nB.r*.5+nA.g*.3+nC.r*.2))); sBump = cb*.016; sRough = mix(.9,.5,cb*nB.g); }
 else if (kd==15) { // beach passage: courses follow the vault; on the faces the bricks stand radially round the arch
   float t = (WP.z-4.73)/8.73; vec2 c = vec2(-6.33-.63*t, 6.55-.79*t), v = vec2(WP.x,WP.y)-c; float an = atan(v.y,v.x)*2.4, rr = length(v); float b = abs(wn.z)>.7 ? brick(vec2(rr*1.0001,an), vec2(.24,.075), .011, id) : brick(vec2(WP.z,an), vec2(.27,.078), .011, id);
   base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
+else if (kd==19) { // canvas: slack folds, a woven surface, rain marks, and daylight glowing through
+  float fo = texture2D(uNoise, vec2(WP.x+WP.z,WP.y)*.31).r; base *= mix(.82,1.06,fo)*mix(.9,1.05,nB.g)*(.965+.035*sin((WP.x+WP.z)*300.)*sin((WP.y+WP.x-WP.z)*300.)*smoothstep(1.2,.4,distance(cameraPosition,WP))); base = mix(base, base*vec3(.78,.74,.66), smoothstep(.56,.8,nB.r)*.5); totalEmissiveRadiance += base*vec3(1.,.95,.84)*(1.-uNight)*mix(.34,.5,fo); sBump = fo*.02; sRough = .95; }
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
