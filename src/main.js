@@ -25,6 +25,7 @@ const Q = { low: { pr: 1, refl: 512, shadow: 2048, ao: false, lamps: 4, msaa: 2 
 const store = { get: (k) => { try { return localStorage.getItem('atrani.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('atrani.' + k, v); } catch { /* private mode */ } } };
 let quality = params.get('q') || store.get('quality') || (matchMedia('(pointer: coarse)').matches ? 'low' : 'medium'); if (!Q[quality]) quality = 'medium';
 const S = { mode: 'boat', hour: +(params.get('t') ?? 17.6), run: false, yaw: 0, pitch: 0, fly: new THREE.Vector3(120, 60, 160), muted: false, started: false, look: 0, hold: 0, frozen: params.has('freeze') };
+{ const b = $('#built'), d = new Date(b.dateTime); if (!isNaN(d)) { b.textContent = d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); b.title = d.toISOString(); } } // when this version was built
 const progress = (p) => { $('#load i').style.width = p + '%'; return new Promise((r) => setTimeout(r, 0)); };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance', antialias: false });
