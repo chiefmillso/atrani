@@ -3,10 +3,11 @@ export const PLACES = [
   { id: 'sea', name: 'Offshore', mode: 'boat', at: [150, -190], look: [10, 20, 26] },
   { id: 'bay', name: 'Close to the beach', mode: 'boat', at: [45, -80], look: [-5, 20, 14] },
   { id: 'piazza', name: 'Piazza Umberto I', mode: 'walk', at: [16, 6], look: [-6, 30, 12] },
-  { id: 'beach', name: 'The beach', mode: 'walk', at: [0, -34], look: [-8, 20, 14] },
-  { id: 'collegiata', name: 'Collegiata terrace', mode: 'walk', at: [90, 25], look: [90, 5, 28] },
+  { id: 'beach', name: 'The beach', mode: 'walk', at: [14, -58], look: [48, 10, 22] },
+  { id: 'collegiata', name: 'Collegiata terrace', mode: 'walk', at: [84, 28.5, 27], look: [91, 14, 34] },
   { id: 'dogi', name: 'Via dei Dogi', mode: 'walk', at: [-12, 52], look: [-40, 78, 18] },
-  { id: 'road', name: 'The sea road', mode: 'walk', at: [48, -7], look: [-30, 30, 22] },
+  { id: 'road', name: 'The sea road', mode: 'walk', at: [44, -5.5, 14], look: [95, 0, 32] },
+  { id: 'view', name: 'Classic view', mode: 'fly', at: [-62, -88, 27], look: [52, 8, 17] },
   { id: 'ziro', name: 'Above the town', mode: 'fly', at: [-170, 20, 120], look: [30, 0, 10] },
 ];
 export const NOTES = [

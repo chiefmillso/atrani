@@ -15,25 +15,25 @@ export const UNITS = {
   window: merge([part(B(1.3, .12, .14), '#ddd6c8', 0, 1.56, .02), part(B(1.36, .09, .2), '#d5cdbd', 0, -.05, .05), part(B(.13, 1.5, .12), '#ddd6c8', -.58, .75, .01), part(B(.13, 1.5, .12), '#ddd6c8', .58, .75, .01), part(B(1.04, 1.5, .02), '#39424a', 0, .75, .02, 1), part(B(.06, 1.5, .05), '#efeae0', 0, .75, .035), part(B(1.04, .05, .05), '#efeae0', 0, 1.02, .035)]),
   small: merge([part(B(.72, .07, .12), '#d5cdbd', 0, -.03, .03), part(B(.6, .8, .02), '#39424a', 0, .4, .015, 1), part(B(.05, .8, .05), '#e9e2d4', 0, .4, .02), part(B(.72, .06, .08), '#ddd6c8', 0, .83, .02)]),
   balcony: merge([part(B(1.9, .14, .95), '#cfc7b8', 0, -.1, .47), part(B(1.04, 2.25, .02), '#39424a', 0, 1.12, .02, 1), part(B(.07, 2.25, .05), '#efeae0', 0, 1.12, .035), part(B(.12, 2.3, .1), '#ddd6c8', -.58, 1.15, .01), part(B(.12, 2.3, .1), '#ddd6c8', .58, 1.15, .01), part(B(1.28, .12, .12), '#ddd6c8', 0, 2.33, .02),
-    part(B(1.86, .04, .04), '#1d2223', 0, .98, .92), part(B(.04, .04, .9), '#1d2223', -.92, .98, .47), part(B(.04, .04, .9), '#1d2223', .92, .98, .47), ...Array.from({ length: 13 }, (_, i) => part(B(.022, 1, .022), '#1d2223', -.92 + i * .1533, .48, .92)), ...[-1, 1].flatMap((s) => [.12, .32, .52, .72].map((z) => part(B(.022, 1, .022), '#1d2223', s * .92, .48, z)))]),
-  shutters: merge([-1, 1].flatMap((s) => [part(B(.52, 1.5, .05), '#ffffff', s * .86, .75, .06), ...[.18, .38, .58, .78, .98, 1.18, 1.36].map((y) => part(B(.42, .1, .03), '#c9c9c9', s * .86, y, .09))])),
+    part(B(1.86, .04, .04), '#1d2223', 0, .98, .92), part(B(.04, .04, .9), '#1d2223', -.92, .98, .47), part(B(.04, .04, .9), '#1d2223', .92, .98, .47), ...Array.from({ length: 11 }, (_, i) => part(new THREE.PlaneGeometry(.03, 1), '#1d2223', -.92 + i * .184, .48, .92)), ...[-1, 1].flatMap((s) => [.2, .45, .7].map((z) => part(new THREE.PlaneGeometry(.03, 1).rotateY(1.57), '#1d2223', s * .92, .48, z)))]),
+  shutters: merge([-1, 1].flatMap((s) => [part(B(.52, 1.5, .05), '#ffffff', s * .86, .75, .06), ...[.4, 1.1].map((y) => part(B(.4, .56, .03), '#bdbdbd', s * .86, y, .08))])),
   door: merge([part(B(1.3, 2.4, .05), '#ffffff', 0, 1.2, .01), part(B(.03, 2.3, .07), '#777777', 0, 1.18, .015), part(B(.45, .85, .07), '#d4d4d4', -.3, .6, .01), part(B(.45, .85, .07), '#d4d4d4', .3, .6, .01), part(B(.45, .85, .07), '#d4d4d4', -.3, 1.7, .01), part(B(.45, .85, .07), '#d4d4d4', .3, 1.7, .01)]),
   surround: merge([part(B(.2, 2.6, .12), '#b3aa9b', -.75, 1.3, .02), part(B(.2, 2.6, .12), '#b3aa9b', .75, 1.3, .02), part(B(1.75, .24, .16), '#b3aa9b', 0, 2.55, .03)]),
   shop: merge([part(B(2.2, 2.5, .02), '#3c4038', 0, 1.25, .015, 1.6), part(B(.09, 2.5, .08), '#5b4632', -1.08, 1.25, .02), part(B(.09, 2.5, .08), '#5b4632', 1.08, 1.25, .02), part(B(.09, 2.5, .08), '#5b4632', 0, 1.25, .02), part(B(2.3, .35, .1), '#5b4632', 0, 2.6, .03)]),
   chimney: merge([part(B(.55, 1.3, .55), '#e4ddcf', 0, .5, 0), part(B(.75, .1, .75), '#a8623f', 0, 1.3, 0)]),
 };
 
-export function buildBuildings(W, T, vis, col) {
-  const inst = Object.fromEntries(Object.keys(UNITS).map((k) => [k, []]));
-  const grid = new Map(), cell = 12, key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+export const newUnits = () => Object.fromEntries(Object.keys(UNITS).map((k) => [k, []]));
+export function buildBuildings(W, T, vis, col, inst) {
+    const grid = new Map(), cell = 12, key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
   for (const b of W.buildings) { const xs = b.r[0].map((p) => p[0]), ys = b.r[0].map((p) => p[1]); for (let x = Math.floor((Math.min(...xs) - 1) / cell); x <= (Math.max(...xs) + 1) / cell; x++) for (let y = Math.floor((Math.min(...ys) - 1) / cell); y <= (Math.max(...ys) + 1) / cell; y++) { const k = `${x},${y}`; grid.has(k) ? grid.get(k).push(b) : grid.set(k, [b]); } }
   const topAt = (x, y, self) => { let t = -1e9; for (const b of grid.get(key(x, y)) || []) if (b !== self && b.top > t && inRing(x, y, b.r[0])) t = b.top; return t; };
   const inPiazza = (x, y) => inRing(x, y, W.piazza);
   for (const b of W.buildings) {
-    const r = rng(b.s + 3), c = WALLS[Math.floor(Math.pow(r(), b.t ? 1.7 : 1.3) * WALLS.length)], ring = b.r[0], holes = b.r.slice(1), area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+    const r = rng(b.s + 3), c = b.pal ? hex(['#dfa08e', '#e2c078', '#eee8da'][b.r[0][0][0] > 74 ? 2 : b.r[0][0][0] < 50 ? 1 : 0]) : WALLS[Math.floor(Math.pow(r(), b.t ? 1.75 : 1.3) * WALLS.length)], ring = b.r[0], holes = b.r.slice(1), area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
     const hull = THREE.ShapeUtils ? ring.every((p, i) => { const q = ring[(i + 1) % ring.length]; return (q[0] - p[0]) * (cy - p[1]) - (q[1] - p[1]) * (cx - p[0]) > .4; }) : false; // star-shaped about its centre
-    let style = r() < .55 ? 'flat' : r() < .72 ? 'vault' : 'tile'; if (!hull || holes.length || area > 170) style = area > 260 && hull ? 'tile' : 'flat';
+    let style = r() < .55 ? 'flat' : r() < .72 ? 'vault' : 'tile'; if (!hull || holes.length || area > 170) style = area > 260 && hull && !b.pal ? 'tile' : 'flat';
     const base = b.zc ?? b.z0, wallTop = style === 'flat' ? b.top : b.top - .2;
     const draw = (rs, z0, z1) => rs.forEach((q, qi) => q.forEach((a, i) => { const e = q[(i + 1) % q.length]; for (const g of [vis, col]) g.wall(a, e, z0, z1, c, K.PLASTER); }));
     draw(b.r, base, wallTop); if (b.low) { for (const lr of b.low) draw(lr, b.z0, b.zc); for (const g of [vis, col]) g.poly(ring, holes, b.zc, c, K.PLASTER, false); }
@@ -43,8 +43,9 @@ export function buildBuildings(W, T, vis, col) {
     } else { const h = style === 'vault' ? Math.min(1.7, Math.sqrt(area) * .16) : Math.min(2.4, Math.sqrt(area) * .17), N = style === 'vault' ? 5 : 1, o = style === 'tile' ? 1.04 : 1; const P = (p, t) => [cx + (p[0] - cx) * t * o, cy + (p[1] - cy) * t * o, wallTop + h * (style === 'vault' ? Math.sqrt(Math.max(0, 1 - t * t)) : 1 - t)];
       for (let k = 0; k < N; k++) { const t0 = 1 - k / N, t1 = 1 - (k + 1) / N; ring.forEach((a, i) => { const e = ring[(i + 1) % ring.length]; t1 > 0 ? vis.quad(P(a, t0), P(e, t0), P(e, t1), P(a, t1), col1, style === 'tile' ? K.TILE : K.ROOF) : vis.tri(P(a, t0), P(e, t0), [cx, cy, wallTop + h], col1, style === 'tile' ? K.TILE : K.ROOF); }); }
       col.poly(ring, holes, wallTop, c, 0); }
+    if (b.pal) for (const z of [b.top - .7, b.top - 4.2]) ring.forEach((a, i) => { const e = ring[(i + 1) % ring.length], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (l > 1) vis.box((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, z, z + .35, l, .5, Math.atan2(e[1] - a[1], e[0] - a[0]), hex('#efe6d6'), K.PLASTER); });
     // openings
-    const sc = SHUT[Math.floor(r() * SHUT.length)], dens = b.t ? 1 : .8, grand = r() < .3;
+    const sc = SHUT[Math.floor(r() * SHUT.length)], dens = b.t ? 1 : .8, grand = b.pal || r() < .3;
     ring.forEach((a, i) => {
       const e = ring[(i + 1) % ring.length], dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy); if (l < 1.9) return; const ux = dx / l, uy = dy / l, nx = uy, ny = -ux, ang = Math.atan2(nx, -ny), n = Math.max(1, Math.floor(l / (2.7 + r() * .6)));
       for (let q = 0; q < n; q++) { const t = ((q + .5) / n) * l, x = a[0] + ux * t, y = a[1] + uy * t; const px = x + nx * .8, py = y + ny * .8, block = topAt(px, py, b); let gz = T.height(px, py); if (inPiazza(px, py)) gz = 4.62; let first = true;
@@ -57,7 +58,6 @@ export function buildBuildings(W, T, vis, col) {
         } }
     });
   }
-  return inst;
 }
 
 export function instanceUnits(inst, mat) {

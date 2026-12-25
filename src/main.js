@@ -4,8 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { ScenePass } from './scenepass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Terrain, buildStreets, beachKind } from './world.js';
-import { buildBuildings, instanceUnits } from './buildings.js';
+import { buildBuildings, instanceUnits, newUnits } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildProps, vegetation } from './props.js';
 import { makeMaterial, shared, buildLampField, K } from './materials.js';
@@ -25,22 +26,22 @@ const S = { mode: 'boat', hour: +(params.get('t') ?? 17.6), run: false, yaw: 0, 
 const progress = (p) => { $('#load i').style.width = p + '%'; return new Promise((r) => setTimeout(r, 0)); };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance', antialias: false });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.AgXToneMapping; renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.AgXToneMapping; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 15000); scene.fog = new THREE.FogExp2(0xffffff, 1e-4); camera.rotation.order = 'YXZ';
 const sun = new THREE.DirectionalLight(); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -270, right: 270, top: 230, bottom: -230, near: 50, far: 1500 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .22; scene.add(sun, sun.target); sun.target.position.set(-30, 20, 0);
 const sky = new Sky(); scene.add(sky.mesh); const pm = new THREE.PMREMGenerator(renderer); let envRT;
 
 const base = import.meta.env.BASE_URL, get = async (u) => { const r = await fetch(base + u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; };
-const W = await (await get('data/world.json')).json(); await progress(25); const T = new Terrain(W.terrain, await (await get('data/terrain.bin')).arrayBuffer()); await progress(40);
+const W = await (await get('data/world.json')).json(); await progress(25); const bin = await (await get('data/terrain.bin')).arrayBuffer(), T = new Terrain(W.terrain, bin); await progress(40);
 
 // ---- static world ----
 const cfg = Q[quality], solid = makeMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }, { lamps: cfg.lamps }), ground = makeMaterial({}, { lamps: cfg.lamps });
-const vis = new Soup(), col = new Soup(); buildStreets(W, T, vis, col); await progress(50); const inst = buildBuildings(W, T, vis, col); await progress(62); buildLandmarks(W, T, vis, col); buildProps(W, T, vis, col);
+const vis = new Soup(), col = new Soup(); const inst = newUnits(); buildStreets(W, T, vis, col, inst); await progress(50); buildBuildings(W, T, vis, col, inst); await progress(62); buildLandmarks(W, T, vis, col, inst); buildProps(W, T, vis, col);
 const town = new THREE.Mesh(vis.geometry(), solid); town.castShadow = town.receiveShadow = true; scene.add(town);
 const [cx0, cy0, cx1, cy1] = T.bounds('core'), [mx0, my0, mx1, my1] = T.bounds('mid');
-const core = new THREE.Mesh(T.mesh('core', null, beachKind(W)), ground), mid = new THREE.Mesh(T.mesh('mid', (a, b, c, d) => a >= cx0 + 1 && b >= cy0 + 1 && c <= cx1 - 1 && d <= cy1 - 1), ground), far = new THREE.Mesh(T.mesh('far', (a, b, c, d) => a >= mx0 + 5 && b >= my0 + 5 && c <= mx1 - 5 && d <= my1 - 5), ground);
-core.castShadow = mid.castShadow = true; for (const m of [core, mid, far]) { m.receiveShadow = m !== far; scene.add(m); } await progress(72);
-const unitMat = makeMaterial({ roughness: .75 }, { lamps: 4, surface: false }); const obc = unitMat.onBeforeCompile;
+const hole = new Uint8Array(bin, W.rock.hole.offset, W.rock.hole.n); const core = new THREE.Mesh(T.mesh('core', (a, b) => { const i = Math.round((a - cx0) / 2), j = Math.round((b - cy0) / 2), n = T.g.core.nx; return hole[j * n + i] && hole[j * n + i + 1] && hole[(j + 1) * n + i] && hole[(j + 1) * n + i + 1]; }, beachKind(W)), ground), rock = new THREE.Mesh(T.rock(W.rock, bin), ground), mid = new THREE.Mesh(T.mesh('mid', (a, b, c, d) => a >= cx0 + 1 && b >= cy0 + 1 && c <= cx1 - 1 && d <= cy1 - 1), ground), far = new THREE.Mesh(T.mesh('far', (a, b, c, d) => a >= mx0 + 5 && b >= my0 + 5 && c <= mx1 - 5 && d <= my1 - 5), ground);
+core.castShadow = mid.castShadow = rock.castShadow = true; for (const m of [core, rock, mid, far]) { m.receiveShadow = m !== far; scene.add(m); } await progress(72);
+const unitMat = makeMaterial({ roughness: .75, side: THREE.DoubleSide }, { lamps: 4, surface: false }); const obc = unitMat.onBeforeCompile;
 unitMat.onBeforeCompile = (s) => { obc(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit,aSeed; varying float vLit,vSeed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit=aLit; vSeed=aSeed;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit,vSeed;').replace('float roughnessFactor = roughness;', '').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n if(vLit>.5) roughnessFactor=.12;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if(vLit>.5){ float on=step(vSeed, vLit>1.2?.9:.4*uNight); totalEmissiveRadiance += on*uNight*mix(vec3(1.,.55,.22),vec3(1.,.78,.5),fract(vSeed*17.))*(.5+fract(vSeed*41.))*(vLit>1.2?1.5:.9); }'); }; unitMat.customProgramCacheKey = () => 'unit';
 for (const m of instanceUnits(inst, unitMat)) scene.add(m);
 const veg = vegetation(W, T, makeMaterial({ roughness: 1 }, { lamps: 4, surface: false })); veg.forEach((m) => scene.add(m)); await progress(80);
@@ -55,7 +56,7 @@ const glow = (() => { const p = [], k = []; for (const l of W.lamps) { p.push(l[
 const ocean = new Ocean(T, cfg.refl); ocean.u.uNoise.value = shared.uNoise.value; scene.add(ocean.mesh);
 const boatMat = makeMaterial({ roughness: .45 }, { lamps: 4, surface: false }); boatMat.side = THREE.DoubleSide; const boat = new Boat(boatMat, T); scene.add(boat.mesh);
 const moored = [[30, -92, .4], [52, -74, 1.9], [74, -96, 2.6], [22, -112, .9], [92, -70, -.4]].map(([x, y, h], i) => { const b = new Boat(boatMat, T); b.x = x; b.z = -y; b.h = h; b.mesh.position.set(x, 0, -y); scene.add(b.mesh); return b; }); await progress(88);
-const colGeo = col.geometry(); const walker = new Walker(colGeo, T), sound = new Ambience(); await progress(96);
+const rockCol = rock.geometry.toNonIndexed(); const colGeo = mergeGeometries([col.geometry(), rockCol]); const walker = new Walker(colGeo, T), sound = new Ambience(); await progress(96);
 
 // ---- post ----
 const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })); comp.addPass(new ScenePass(scene, camera, { samples: cfg.msaa, ao: cfg.ao }));
@@ -98,7 +99,7 @@ map.onclick = (e) => { const x = (e.offsetX / map.clientWidth) * 440 - 200, y = 
 function drawMap() { mc.clearRect(0, 0, 380, 380); mc.drawImage(mapBase, 0, 0); const a = S.yaw + (S.mode === 'boat' ? boat.h : 0); mc.fillStyle = '#d8412f'; mc.strokeStyle = '#fff'; mc.lineWidth = 2.5; mc.save(); mc.translate(clamp(mx(camera.position.x), 8, 372), clamp(my(-camera.position.z), 8, 372)); mc.rotate(-a); mc.beginPath(); mc.moveTo(0, -13); mc.lineTo(8, 9); mc.lineTo(-8, 9); mc.closePath(); mc.fill(); mc.stroke(); mc.restore(); }
 
 // ---- loop ----
-let t = 20, frame = 0, note = null; const tmp = new THREE.Vector3(), clock = new THREE.Clock();
+let t = 20, frame = 0, note = null; const tmp = new THREE.Vector3(), clock = new THREE.Timer();
 function step(dt) {
   t += dt; shared.uTime.value = ocean.u.uTime.value = sky.u.uTime.value = t; if (S.run) { S.hour = (S.hour + dt * .12) % 24; applyTime(); }
   const inBoat = S.mode === 'boat', kk = (...a) => key(...a) || (a[0] === 'KeyW' && stick.y < -.3) || (a[0] === 'KeyS' && stick.y > .3) || (a[0] === 'KeyA' && stick.x < -.3) || (a[0] === 'KeyD' && stick.x > .3); boat.update(dt, t, kk, inBoat); moored.forEach((b) => b.update(dt, t, () => false, false));
@@ -116,4 +117,4 @@ function slow() {
 }
 window.atrani = { S, W, T, walker, boat, camera, goto, renderer, PLACES, step, setHour: (h) => { S.hour = h; applyTime(true); }, async shot(p, h) { S.frozen = true; if (h !== undefined) this.setHour(h); goto(p); for (let i = 0; i < 40; i++) step(.02); if (p.fov) { camera.fov = p.fov; camera.updateProjectionMatrix(); } renderer.shadowMap.needsUpdate = true; render(); return camera.position.toArray(); } };
 goto(PLACES[0]); applyTime(true); $('#load').classList.add('done'); $('#starts').hidden = false; ui(); step(.01); window.atraniReady = true;
-renderer.setAnimationLoop(() => { const dt = Math.min(.05, clock.getDelta()); if (S.frozen) return; if (!S.started) S.yaw = Math.sin(t * .05) * .12; step(dt); render(); if (frame++ % 12 === 0) slow(); });
+renderer.setAnimationLoop(() => { clock.update(); const dt = Math.min(.05, clock.getDelta()); if (S.frozen) return; if (!S.started) S.yaw = Math.sin(t * .05) * .12; step(dt); render(); if (frame++ % 12 === 0) slow(); });

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -40,7 +40,7 @@ export function buildLampField(lamps, tops) {
 }
 
 const PARS = /* glsl */`
-varying vec3 vWPos; varying float vKind; varying vec3 vWNor;
+varying vec3 vWPos; flat varying float vKind; varying vec3 vWNor;
 uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc; uniform float uLampCount, uLampOn, uNight, uTime; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
 vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -66,32 +66,33 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
 }`;
 
 const SURFACE = /* glsl */`
-int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRough = .9, sBump = 0.; vec4 nA = tri(WP,wn,.021), nB = tri(WP,wn,.23), nC = tri(WP,wn,1.1); float id = 0.; vec3 base = diffuseColor.rgb;
+int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRough = .9, sBump = 0.; vec4 nA = tri(WP,wn,.021), nB = mix(tri(WP,wn,.23), tri(WP.zyx*vec3(1.,1.3,1.)+7.,wn.zyx,.053), smoothstep(18.,110.,distance(cameraPosition,WP))), nC = tri(WP,wn,1.1); float id = 0.; vec3 base = diffuseColor.rgb;
 if (kd==0) { // lime plaster: sun-bleached, rain-streaked, damp at the foot
-  vec2 uv = wallUV(WP,wn); float streak = texture2D(uNoise, vec2(uv.x*.35, uv.y*.02)).g; float pat = smoothstep(.55,.75,nA.r);
-  base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.5,.85,streak)*.55*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.35);
-  base *= mix(.93,1.03,nC.g); sBump = nC.r*.006+nB.g*.012;
+  vec2 uv = wallUV(WP,wn); float streak = texture2D(uNoise, vec2(uv.x*.09, uv.y*.012+nA.r*.1)).r*.6+texture2D(uNoise, vec2(uv.x*.21, uv.y*.02)).b*.4; float pat = smoothstep(.55,.75,nA.r);
+  base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.52,.8,streak)*.5*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.35);
+  base *= mix(.93,1.03,nC.g)*vec3(.88,.865,.835); base *= mix(1.,.86,smoothstep(.5,.95,nB.r)*smoothstep(.4,.8,nA.g)); sBump = nC.r*.006+nB.g*.012;
 } else if (kd==1) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.62,.3), .03, id); base *= mix(.55,1.,b)*mix(.72,1.18,id)*mix(.8,1.15,nB.r); sBump = b*.02+nC.r*.012; }
 else if (kd==2) { base *= mix(.72,1.08,nB.r)*mix(.82,1.08,nA.g); base = mix(base, vec3(.30,.29,.25), smoothstep(.58,.9,nB.g)*.5); sBump = nC.r*.01; }
 else if (kd==3) { vec2 uv = WP.xz; float r = sin(uv.x*22.)*.5+.5, s = fract(uv.y*2.8); base *= mix(.55,1.1,r)*mix(.75,1.05,s)*mix(.65,1.2,h21(floor(vec2(uv.x*3.5,uv.y*2.8)))); sBump = r*.03; }
 else if (kd==4||kd==10) { vec2 uv = WP.xz; float b = kd==4 ? brick(uv, vec2(.55,.36), .025, id) : brick(uv, vec2(.9,.6), .02, id); base *= mix(.5,1.,b)*mix(.78,1.12,id)*mix(.75,1.12,nB.r); sBump = b*.012+nC.r*.004; sRough = mix(.85,.5,b*nB.g); if(kd==10 && wn.y<.5) base*=.82; }
 else if (kd==5) { base *= mix(.8,1.15,nB.r)*mix(.85,1.15,nC.g); sBump = nC.g*.006; sRough=.85; }
 else if (kd==6) {
-  float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r;
-  vec3 rock = mix(vec3(.30,.27,.235), vec3(.62,.575,.50), smoothstep(.25,.75,strata*.5+nB.r*.5)); rock = mix(rock, vec3(.52,.36,.21), smoothstep(.55,.8,nA.g)*.55); rock *= mix(.62,1.12,nC.r); rock = mix(rock, vec3(.17,.165,.15), smoothstep(.62,.8,nB.g)*.6);
-  vec3 green = mix(vec3(.075,.105,.035), vec3(.19,.20,.075), nB.r); green = mix(green, vec3(.27,.23,.12), smoothstep(.55,.85,nA.g)*.6); green *= mix(.55,1.2,nC.g);
+  float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = mix(texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r, tri(WP*vec3(1.,.16,1.),wn,.05).g, smoothstep(.25,.6,sl));
+  vec3 rock = mix(vec3(.17,.155,.14), vec3(.50,.455,.39), smoothstep(.28,.72,strata*.62+nB.r*.38)); rock = mix(rock, vec3(.46,.29,.155), smoothstep(.5,.78,nA.g)*.6); rock *= mix(.62,1.12,nC.r); rock *= mix(.42,1.,smoothstep(.0,.09,abs(nB.b-.5))) * mix(.5,1.,smoothstep(.0,.05,abs(nA.b-.5))); rock = mix(rock, rock*.45, smoothstep(.5,.75,tri(WP*vec3(1.,.22,1.),wn,.019).b)); rock = mix(rock, vec3(.11,.105,.09), smoothstep(.62,.8,nB.g)*.55);
+  vec3 green = mix(vec3(.03,.05,.014), vec3(.115,.135,.038), nB.r); green = mix(green, vec3(.19,.165,.075), smoothstep(.58,.88,nA.g)*.55); green *= mix(.55,1.2,nC.g); { float fd = smoothstep(300.,1500.,distance(cameraPosition,WP)); vec4 nE = texture2D(uNoise,WP.xz*.0011); green = mix(green, mix(vec3(.028,.045,.014),vec3(.16,.155,.062),smoothstep(.3,.75,nD.r*.5+nE.g*.5)), fd*.85); }
   float g = smoothstep(.52,.30, sl + (nB.g-.5)*.5 + (nA.b-.5)*.35) * smoothstep(3.,9.,WP.y+nB.r*4.);
-  base = mix(rock, green, g); base = mix(base, base*.38, smoothstep(1.3,.2,WP.y)); sBump = (nC.r*.05+nB.r*.25)*(1.-g*.5);
-} else if (kd==7) { vec2 uv = vec2(atan(WP.z-base.z,WP.x)*1., WP.y*5.); float b = brick(vec2(wallUV(WP,normalize(vec3(wn.x,0.,wn.z)))), vec2(.28,.2), .02, id); base *= mix(.6,1.,b)*mix(.7,1.25,id); sRough=.28; }
-else if (kd==9) { base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
+  base = mix(rock, green, g); { vec2 oq = (vec2(WP.x,-WP.z)-uOccBox.xy)/uOccBox.zw; float tw = smoothstep(.12,.34,texture2D(uOcc,oq).g)*step(0.,oq.x)*step(oq.x,1.)*step(0.,oq.y)*step(oq.y,1.); base = mix(base, vec3(.36,.335,.295)*mix(.6,1.15,nB.r)*mix(.8,1.1,nC.g), tw*.93); } base = mix(base, base*.38, smoothstep(1.3,.2,WP.y)); sBump = (nC.r*.05+nB.r*.25)*(1.-g*.5);
+} else if (kd==7) { float an = atan(wn.z,wn.x)*2.5465, zz = abs(fract(an)-.5)*1.5; float q = fract(WP.y*1.05+zz); vec3 g1 = vec3(.10,.27,.12), y1 = vec3(.62,.50,.13), w1 = vec3(.66,.68,.55); base = q<.42?g1:q<.72?y1:w1; vec2 tl = vec2(an*7., WP.y*4.2); tl.x += .5*mod(floor(tl.y),2.); vec2 tf = fract(tl); base *= mix(.55,1.,smoothstep(0.,.16,min(tf.x,1.-tf.x))*smoothstep(0.,.18,tf.y))*mix(.75,1.2,h21(floor(tl))); sRough=.3; }
+else if (kd==9) { base = vec3(.155,.13,.107); base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
 else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
+else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
 diffuseColor.rgb = base;`;
 
 export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, vertexColors: true, ...opts });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; varying float vKind; ${surface ? 'attribute float aKind;' : ''} uniform float uTime;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; flat varying float vKind; ${surface ? 'attribute float aKind;' : ''} uniform float uTime;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'};${wind ? ' transformed.x += sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*.03*transformed.y;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${PARS}`)

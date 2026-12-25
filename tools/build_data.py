@@ -59,6 +59,9 @@ for g, p in load('segment'):
         if s.length < .3: continue
         segs.append(dict(g=s, cls=cls, name=name(p), cov=any(c[0] <= (a + b) / 2 <= c[1] for c in cov), bridge=bridge, lv=lv,
                          w=WID.get(cls, 2)))
+# the pavement beside the sea road is drawn as part of the deck, not as a separate lane at ground level
+bridge_line = unary_union([s['g'] for s in segs if s['bridge']])
+segs = [s for s in segs if s['bridge'] or s['cls'] == 'primary' or not (s['cls'] == 'footway' and s['g'].length > 9 and s['g'].intersection(bridge_line.buffer(5.6)).length > .75 * s['g'].length)]
 for s in segs:   # densify
     s['pts'] = np.array(shapely.segmentize(s['g'], 4).coords)
 highway = [s for s in segs if s['cls'] == 'primary']
@@ -70,12 +73,12 @@ def node(c):
 for s in segs: s['n'] = [node(c) for c in s['pts']]
 N = len(nid); P = np.array(list(nid)); base = dsm(P[:, 0], P[:, 1])
 # ANCHOR heights (lon, lat, z)
-ANCH = [(14.60883, 40.63592, 4.6), (14.60908, 40.63596, 4.7), (14.60876, 40.63600, 4.6), (14.60877, 40.63582, 4.0),
-        (14.60865, 40.63648, 8.5), (14.60820, 40.63668, 12.0), (14.60765, 40.63705, 20.0), (14.60742, 40.63735, 27.0),
-        (14.60848, 40.63545, 3.2), (14.60875, 40.63560, 2.9), (14.60845, 40.63480, 5.0), (14.60775, 40.63440, 9.5),
-        (14.60822, 40.63495, 11.0), (14.60848, 40.63555, 11.2), (14.60900, 40.63580, 11.6), (14.60950, 40.63586, 12.2),
-        (14.60995, 40.63568, 13.4), (14.61028, 40.63590, 14.8), (14.61022, 40.63650, 18.5), (14.60983, 40.63612, 21.5),
-        (14.61010, 40.63611, 21.5), (14.60720, 40.63432, 12.0)]
+ANCH = [(14.60883, 40.63592, 4.6, 0), (14.60908, 40.63596, 4.7, 0), (14.60876, 40.63600, 4.6, 0), (14.60877, 40.63582, 4.0, 0),
+        (14.60865, 40.63648, 8.5, 0), (14.60820, 40.63668, 12.0, 0), (14.60765, 40.63705, 20.0, 0), (14.60742, 40.63735, 27.0, 0),
+        (14.60848, 40.63545, 3.0, 0), (14.60875, 40.63560, 3.0, 0), (14.60845, 40.63480, 5.0, 0), (14.60775, 40.63440, 9.5, 0),
+        (14.60822, 40.63495, 13.0, 1), (14.60848, 40.63555, 13.4, 1), (14.60900, 40.63580, 13.6, 1), (14.60950, 40.63586, 13.9, 1),
+        (14.60995, 40.63568, 14.6, 1), (14.61028, 40.63590, 15.6, 1), (14.61022, 40.63650, 18.5, 1), (14.60720, 40.63432, 12.0, 1),
+        (14.60983, 40.63612, 27.0, 0), (14.61010, 40.63611, 27.0, 0), (14.61022, 40.63611, 26.0, 0)]
 R, C, V, Bv = [], [], [], []; eq = 0
 def add(items, b, w):
     global eq
@@ -89,18 +92,20 @@ for s in segs:
         if a == b: continue
         L = max(.5, np.hypot(*(P[a] - P[b])))
         add([(a, 1), (b, -1)], 0, (1.2 if s['cls'] == 'steps' else 9 if s['cls'] in ('footway', 'path') else 14) / L)
-for lo, la, z in ANCH:
+for lo, la, z, is_hw in ANCH:
     q = np.array(xy(lo, la)); d = np.hypot(*(P - q).T)
     hw = {n for s in highway for n in s['n']}
-    is_hw = z in (11.0, 11.2, 11.6, 12.2, 13.4, 14.8, 18.5, 12.0) and la != 40.63668
-    cand = [i for i in np.argsort(d)[:60] if (i in hw) == is_hw]
+    cand = [i for i in np.argsort(d)[:60] if (i in hw) == bool(is_hw)]
     if cand and d[cand[0]] < 14: add([(cand[0], 1)], z, 12)
 z = sparse.linalg.lsqr(sparse.csr_matrix((V, (R, C)), (eq, N)), np.array(Bv), iter_lim=8000)[0]
 z = np.maximum(z, 1.6)
+piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
+for i in range(N):
+    if piazza.buffer(.4).contains(Point(P[i])): z[i] = 4.6
 for s in segs: s['z'] = z[s['n']]
 print('streets', len(segs), 'steepest', sorted([(round(float(np.max(np.abs(np.diff(s['z'])) / np.maximum(.4, np.hypot(*np.diff(s['pts'], axis=0).T)))), 2), s['cls'], s['name']) for s in segs if len(s['pts']) > 1 and inner.intersects(s['g'])], reverse=True)[:8])
 
-piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
+park = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g.geom_type == 'Polygon' and box(-60, -80, 40, 5).contains(g.centroid)]
 open_streets = [s for s in segs if not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
 
 # ---------- terrain grids ----------
@@ -112,6 +117,7 @@ def seafloor(X, Y, st):
 ST = 2.0
 X, Y = grid(-330, -240, 330, 390, ST); H = dsm(X, Y, 3)
 sea, ds, dl = seafloor(X, Y, ST)
+exact = shapely.distance(ocean.intersection(core.buffer(60)).boundary, shapely.points(X, Y)); nearc = exact < 24; ds = np.where(nearc & sea, exact, ds); dl = np.where(nearc & ~sea, exact, dl)
 rng = np.random.default_rng(4)
 def fbm(X, Y, s, o=4):
     out = 0
@@ -122,6 +128,16 @@ def fbm(X, Y, s, o=4):
     return out
 near = np.minimum(1, dl / 22)
 H = np.maximum(H, .4 + dl * .25) if True else H
+blds = unary_union([g for g, p in load('building') if g.intersects(core)]); shapely.prepare(blds)
+lanes = unary_union([s['g'] for s in open_streets])
+clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
+def cliffs(H, X, Y, clear):
+    # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
+    gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
+    h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 46, 122
+    c = lo + (hi - lo) / (1 + np.exp(-(h - 82) / 8.5)); w = np.clip((clear - 12) / 18, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
+    return H + (c - H) * w * .92
+H = cliffs(H, X, Y, clear)
 fix = np.full(H.shape, np.nan)
 allg = shapely.STRtree([LineString(s['pts']) for s in open_streets])
 pts = shapely.points(X, Y)
@@ -135,10 +151,18 @@ for s in open_streets:
             best[r, c] = d; fix[r, c] = np.interp(L.project(pts[r, c]), cum, s['z']) - .18
 pz = shapely.contains_xy(piazza.buffer(1.5), X, Y); fix[pz] = 4.5
 beach = unary_union([b.buffer(1) for b in beaches])
-bm = shapely.contains_xy(beach, X, Y) & ~sea; fix[bm & np.isnan(fix)] = np.minimum(2.6, .15 + dl[bm & np.isnan(fix)] * .085)
+bm = shapely.contains_xy(beach, X, Y) & ~sea; fix[bm & np.isnan(fix)] = np.minimum(2.6, .02 + dl[bm & np.isnan(fix)] * .1)
 coll = [g for g, p in load('building') if name(p).startswith('Collegiata')][0]
-cm = shapely.contains_xy(coll.buffer(.5), X, Y); fix[cm] = 21.2
-shore = (~sea) & (dl <= ST * 1.01) & np.isnan(fix); fix[shore] = .5
+cm = shapely.contains_xy(coll.buffer(-2.4), X, Y) | (shapely.contains_xy(coll.buffer(1), X, Y) & (Y > 13)); fix[cm] = 26.7
+for g in park: fix[shapely.contains_xy(g.buffer(1), X, Y)] = 2.8
+# the sea road stands proud of the ground: beach level in front of the arcade, open rampart and rocks below the Collegiata
+deck = np.concatenate([s['pts'] for s in segs if s['bridge']]); dz = np.concatenate([s['z'] for s in segs if s['bridge']]); DL = LineString(deck); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(deck, axis=0).T))]
+PT = shapely.points(X, Y); dd = shapely.distance(DL, PT); sidep = DL.project(PT); q0 = shapely.line_interpolate_point(DL, sidep); q1 = shapely.line_interpolate_point(DL, sidep + .5); q2 = shapely.line_interpolate_point(DL, np.maximum(0, sidep - .5)); gxv = shapely.get_x
+front = (dd < 11) & (((gxv(q1) - gxv(q2)) * (Y - shapely.get_y(q0)) - (shapely.get_y(q1) - shapely.get_y(q2)) * (X - gxv(q0))) < 0); fr = np.isnan(fix) & ~sea
+on = fr & (dd < 3.4) & (X > -38); fix[on] = np.where(X[on] < 64, 2.9, 3.4)
+m = fr & front & (dd >= 3.4) & (X > -38) & (Y < 26); fix[m] = np.where(X[m] < 64, 2.8, np.maximum(1.2, 4.6 - dd[m] * .3))
+m = np.isnan(fix) & (shapely.distance(coll.buffer(-2.3), PT) > .1) & (shapely.distance(coll, PT) < 9) & (Y < 9) & ~front & (dd >= 3.4); fix[m] = np.interp(DL.project(PT[m]), cum, dz) - .1
+shore = (~sea) & (dl <= ST * 1.01) & np.isnan(fix); fix[shore] = .1 + dl[shore] * .3
 # relax the correction field: exact at fixed cells, decaying to 0 over ~22 m
 ny, nx = H.shape; idx = np.arange(ny * nx).reshape(ny, nx); fx = ~np.isnan(fix)
 k = (ST / 22) ** 2
@@ -152,21 +176,65 @@ D = spsolve(sparse.csc_matrix((np.concatenate(vals), (np.concatenate(rows), np.c
 T = H + D
 gy, gx = np.gradient(T, ST); steep = np.clip((np.hypot(gx, gy) - .45) / .8, 0, 1)
 free = np.clip(np.where(fx, 0, distance_transform_edt(~fx) * ST) / 14, 0, 1)
-T += free * steep * near * (fbm(X, Y, 26) * 2.0 + np.abs(fbm(X, Y, 9, 3)) * .9)
-T[~sea] = np.maximum(T[~sea], .25)
-T[sea] = -np.minimum(.25 + ds[sea] * .11, 24)
+T += free * steep * near * (fbm(X, Y, 26) * 1.8 + np.abs(fbm(X, Y, 8, 3)) * 1.5)
+T[~sea] = np.maximum(T[~sea], .02 + np.minimum(dl[~sea], 8) * .03)
+T[sea] = -np.minimum(.02 + ds[sea] * .12, 24)
 print('terrain core', T.shape, T.min(), T.max())
+
+# ---------- cliffs and sea rocks: 1 m voxels, meshed offline ----------
+from skimage.measure import marching_cubes
+from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, label
+def voxel_cliffs(T, X, Y, clear, soft):
+    gy, gx = np.gradient(gaussian_filter(T, .8), ST); sl = np.hypot(gx, gy)
+    m = ((sl > .95) & (T > 14)) | ((sl > .5) & (T > .2) & (T <= 14) & (dl < 26)); m &= ~fx & ~bm & (clear > 1.5) & ~soft
+    m = binary_closing(m, iterations=2) & ~fx & ~bm & (clear > 1.5); lab, n = label(m); size = np.bincount(lab.ravel()); m = (size[lab] > 45) & (lab > 0)
+    m = binary_dilation(m, iterations=2) & (clear > 1) & ~bm; m[:3] = m[-3:] = 0; m[:, :3] = m[:, -3:] = 0
+    inside = distance_transform_edt(m) * ST; w = np.clip((inside - 3) / 6, 0, 1) * np.clip((clear - 2.5) / 6, 0, 1)
+    vol = [gaussian_filter(rng.standard_normal((72, 72, 72)).astype(np.float32), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]
+    n3 = lambda k, x, y, z, s, sz: map_coordinates(vol[k], [(z / sz) % 72, (y / s) % 72, (x / s) % 72], order=1, mode='grid-wrap')
+    hs = lambda M, x, y: map_coordinates(M, [(y - Y[0, 0]) / ST, (x - X[0, 0]) / ST], order=1)
+    V, F, off, CH = [], [], 0, 40
+    for cy in np.arange(Y[0, 0], Y[-1, 0], CH):
+        for cx in np.arange(X[0, 0], X[0, -1], CH):
+            sub = (X >= cx - 2) & (X <= cx + CH + 2) & (Y >= cy - 2) & (Y <= cy + CH + 2)
+            if not m[sub].any(): continue
+            z0, z1 = math.floor(max(-6, T[sub & m].min() - 6)), math.ceil(T[sub & m].max() + 6)
+            ax, ay, az = np.arange(cx, cx + CH + 1), np.arange(cy, cy + CH + 1), np.arange(z0, z1 + 1); yy, xx = np.meshgrid(ay, ax, indexing='ij')
+            h, s2, ww = hs(T, xx, yy), hs(sl, xx, yy), hs(w, xx, yy)
+            z3 = az[:, None, None] * np.ones_like(xx)[None]; x3 = np.broadcast_to(xx, z3.shape); y3 = np.broadcast_to(yy, z3.shape)
+            d = (h[None] - z3) / np.sqrt(1 + s2 ** 2)[None]; near_ = np.abs(d) < 7
+            q = np.zeros(d.shape); a, b, c = x3[near_], y3[near_], z3[near_]
+            blocky = n3(0, a, b, c, 9, 15) * 1.25 + (.5 - np.abs(n3(1, a, b, c, 5.5, 9))) * .95 + n3(2, a, b, c, 2.4, 2.8) * .32
+            bed = np.sin(c / 2.6 + n3(1, a, b, c, 22, 22) * 1.6); q[near_] = blocky + np.sign(bed) * np.abs(bed) ** .4 * .38
+            d = d + q * ww[None]
+            if d.min() >= 0 or d.max() <= 0: continue
+            v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] + cx, v[:, 1] + cy, v[:, 0] + z0]); g = v[f].mean(1)
+            f = f[m[np.clip(np.round((g[:, 1] - Y[0, 0]) / ST).astype(int), 0, m.shape[0] - 1), np.clip(np.round((g[:, 0] - X[0, 0]) / ST).astype(int), 0, m.shape[1] - 1)]]
+            V.append(v); F.append(f + off); off += len(v)
+    V, F = np.concatenate(V), np.concatenate(F); u, inv = np.unique(np.round(V / .02).astype(int), axis=0, return_inverse=True); F = inv.reshape(-1)[F]
+    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; used, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); u = u[used]
+    p = u * .02; nn = np.cross(p[F[:, 1]] - p[F[:, 0]], p[F[:, 2]] - p[F[:, 0]])
+    if nn[:, 2].sum() < 0: F = F[:, ::-1]; nn = -nn
+    nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = p[F].mean(1); r = rng.random(len(F))
+    led = cen[(nn[:, 2] > .74) & (r < .06) & (cen[:, 2] > 9)]
+    return u, F, binary_erosion(m, iterations=1), led
+rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, clear, shapely.contains_xy(coll.buffer(9), X, Y))
+print('voxel cliffs', len(rock_v), 'vertices', len(rock_f), 'triangles', len(ledge), 'ledge plants')
 
 X2, Y2 = grid(-1200, -960, 1360, 960, 10.0); s2, ds2, dl2 = seafloor(X2, Y2, 10.0)
 T2 = np.maximum(dsm(X2, Y2, 3), 1.2); st2 = np.clip((np.hypot(*np.gradient(T2, 10)) - .4), 0, 1)
 T2 += st2 * fbm(X2, Y2, 70) * 5 * np.minimum(1, dl2 / 50); T2 = np.maximum(T2, 1.2); T2[s2] = -np.minimum(1.5 + ds2[s2] * .11, 40)
-X3, Y3 = grid(-8000, -5000, 10000, 8000, 60.0); T3 = dsm(X3, Y3, 1); T3 = np.where(T3 < .6, -30, T3)
+X3, Y3 = grid(-7000, -4500, 11000, 8000, 45.0); T3 = dsm(X3, Y3, 1); T3 = np.where(T3 < .6, -30, T3)
 bio = b''
 def blob(M, X, Y, st):
     global bio
     q = np.clip(np.round(M * 20), -32768, 32767).astype('<i2'); o = len(bio); bio += q.tobytes()
     return dict(offset=o, nx=M.shape[1], ny=M.shape[0], x0=float(X[0, 0]), y0=float(Y[0, 0]), step=st, scale=.05)
-terr = dict(core=blob(T, X, Y, ST), mid=blob(T2, X2, Y2, 10.0), far=blob(T3, X3, Y3, 60.0))
+terr = dict(core=blob(T, X, Y, ST), mid=blob(T2, X2, Y2, 10.0), far=blob(T3, X3, Y3, 45.0))
+def raw(a, t):
+    global bio
+    bio += b'\0' * (-len(bio) % 4); o = len(bio); a = a.astype(t); bio += a.tobytes(); return dict(offset=o, n=int(a.size))
+rock = dict(scale=.02, pos=raw(rock_v, '<i2'), idx=raw(rock_f, '<u4'), hole=raw(hole, 'u1'))
 def ground(x, y):
     x, y = np.atleast_1d(x), np.atleast_1d(y)
     return map_coordinates(T, [(y + 240) / ST, (x + 330) / ST], order=1, mode='nearest')
@@ -201,8 +269,9 @@ for g, p in load('building'):
         if incore:
             q = q.difference(opens).difference(roadclear)
             q = unary_union([r.buffer(-.25).buffer(.25, join_style='mitre') for r in polys(q)])
+        big = box(36, 36, 80, 78).contains(c) and g.area > 220
         for r in polys(q):
-            for cell in cells(r, rnd, 190 if town else 420):
+            for cell in cells(r, rnd, 9999 if big else 190 if town else 420):
                 if cell.area < 7: continue
                 cx = np.array(cell.exterior.coords); gz = (ground if incore else ground2)(cx[:, 0], cx[:, 1]); lo, hi = float(gz.min()), float(gz.max())
                 cc = cell.centroid
@@ -210,9 +279,11 @@ for g, p in load('building'):
                 else: fl = rnd.choice([1, 2, 2, 3]) if cell.area < 260 else 3
                 if box(-45, -30, 62, 45).contains(cc) and cell.area > 40: fl = max(fl, 4 if rnd.random() < .5 else 3)
                 top = lo + 3.15 * fl if hi - lo < 3 else max(lo + 3.15 * fl, hi + 3.15 * rnd.choice([1, 1, 2]))
+                if not town: mid = float((ground if incore else ground2)(cc.x, cc.y)[0]); top = max(mid + 3.15 * min(fl, 2), lo + 3.6)
                 top = min(top, lo + 24) + rnd.uniform(-.3, .5)
                 # stay clear beneath: highway-side buildings rise above the road
                 rec = dict(z0=round(lo - 1.2, 2), g=round(lo, 2), top=round(top, 2), s=rnd.randrange(1 << 16), t=int(town), c=int(incore))
+                if big: rec['pal'] = 1; rec['top'] = round(max(hi + 9.5, lo + 15.5), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
                 cut = []
                 if incore:
                     for s in passages:
@@ -271,19 +342,23 @@ rnd = random.Random(7); lemons = []
 for g, p in load('land_use'):
     if p.get('class') in ('orchard', 'garden', 'vineyard') and g.intersects(core):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
-occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3)])
+occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 5.2, rnd, .5):
     if occupied.contains(Point(a, b_)) or ocean.contains(Point(a, b_)): continue
     e = 2; sl = math.hypot(*(ground(a + e, b_) - ground(a - e, b_)), *(ground(a, b_ + e) - ground(a, b_ - e))) / 4
+    if hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
     if ground(a, b_)[0] < 5 or sl > 1.9 or rnd.random() < sl * .33: continue
     bush.append([round(a, 1), round(b_, 1)])
+groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'LineString' and g.intersects(core)]
+fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
+print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
           cov=int(s['cov']), br=int(s['bridge'])) for s in segs]
-W = dict(origin=[LON0, LAT0], terrain=terr, buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw,
+W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); open(f'{A.out}/terrain.bin', 'wb').write(bio)

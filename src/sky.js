@@ -19,7 +19,7 @@ export class Sky {
       void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); float s=max(dot(d,uSun),0.);
         vec3 c = mix(uHor,uZen,pow(1.-pow(1.-y,3.2),.75)); float az = pow(max(dot(normalize(d.xz),normalize(uSun.xz)),0.),2.5);
         c = mix(c,uGlow,az*exp(-y*6.5)*.72*(1.-uNight*.6)); c += uGlow*(pow(s,9.)*.16+pow(s,90.)*.45)*uDisc;
-        vec2 q=d.xz/(d.y+.16)*1.1; float cl = smoothstep(.5,.86,fb(q*vec2(1.,2.3)+uTime*.002)); vec3 cc = mix(uHor*1.12+uGlow*.22, uGlow*1.35, pow(s,3.)*.7); c = mix(c,cc,cl*.5*smoothstep(.02,.3,d.y)*(1.-uNight*.75));
+        vec2 q=d.xz/(d.y+.16)*1.1; float cl = smoothstep(.52,.92,fb(q*vec2(1.9,2.7)+fb(q*1.3)*1.4+uTime*.002)); vec3 cc = mix(uHor*1.12+uGlow*.22, uGlow*1.35, pow(s,3.)*.7); c = mix(c,cc,cl*.5*smoothstep(.02,.3,d.y)*(1.-uNight*.75));
         c += uDisc*smoothstep(.99985,.99993,s)*uGlow*24.;
         if(uNight>.02){ vec3 g=floor(d*210.); float r=h(g); vec3 f=fract(d*210.)-.5; c += uNight*uNight*step(.9965,r)*smoothstep(.42,.0,length(f))*(.35+.9*h(g+3.))*mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+9.))*smoothstep(.02,.22,d.y)*(1.-cl);
           float mo=dot(d,uMoon); c += uNight*(smoothstep(.99990,.99994,mo)*vec3(2.6,2.5,2.2) + pow(max(mo,0.),220.)*.09*vec3(.8,.9,1.)); }
