@@ -5,7 +5,7 @@ import { GLYPH } from './landmarks.js';
 const IRON = hex('#24282a'), WASH = hex('#efece4'), GREEN = hex('#1f5a44'), DARK = hex('#23201d'), TERRA = hex('#a65f3e');
 
 /** Drawing frame on a wall: u runs left to right for someone facing it, d comes out of it, z is up. n is the outward normal in map coordinates. */
-function frame(vis, o, n) {
+export function frame(vis, o, n) {
   const l = Math.hypot(...n); n = [n[0] / l, n[1] / l]; const u = [-n[1], n[0]], an = Math.atan2(u[1], u[0]), P = (a, d, z) => { const p = [o[0] + u[0] * a + n[0] * d, o[1] + u[1] * a + n[1] * d]; if (z !== undefined) p.push(z); return p; };
   const F = { P, an, n, u, rect: (a, b, z0, z1, d, c, k = K.PLAIN, g = vis) => g.quad(P(a, d, z0), P(b, d, z0), P(b, d, z1), P(a, d, z1), c, k), box: (a, d, z0, z1, w, dp, c, k = K.PLAIN, g = vis) => { const p = P(a, d); g.box(p[0], p[1], z0, z1, w, dp, an, c, k); },
     /** flat cut-out; `t` gives it a raised edge */
@@ -17,12 +17,13 @@ function frame(vis, o, n) {
   return F;
 }
 /** Barrel vault swept along pts [x, y, floor z]: straight walls to `sp`, then a half ellipse of height `rise`. */
-function vault(g, pts, hw, sp, rise, wall, roof, kw, kr) {
+export function vault(g, pts, hw, sp, rise, wall, roof, kw, kr) {
   const n = pts.length, N = 16, sec = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), r = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], v = (u, z) => [p[0] + r[0] * u, p[1] + r[1] * u, p[2] + z]; return [v(-hw, -.6), v(-hw, sp), ...Array.from({ length: N - 1 }, (_, j) => { const t = Math.PI * (1 - (j + 1) / N); return v(Math.cos(t) * hw, sp + Math.sin(t) * rise); }), v(hw, sp), v(hw, -.6)]; });
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < sec[i].length - 1; j++) { const w = !j || j === sec[i].length - 2; g.quad(sec[i][j], sec[i][j + 1], sec[i + 1][j + 1], sec[i + 1][j], w ? wall : roof, w ? kw : kr); }
 }
 /** Openings the generic house builder must leave out, because a modelled front stands there. */
-export const modelledFront = (x, y, z) => (Math.hypot(x - 7, y + 1.8) < 5.6 && z < 11.6 && y < 1) || (x > 10 && x < 17.6 && y > 17 && y < 19.8 && z < 9) || (x > 84 && x < 102 && y > 28 && y < 29.6 && z < 29);
+const nearSeg = (x, y, a, b, r) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); return t > -.02 && t < 1.02 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < r; };
+export const modelledFront = (x, y, z) => (z > 11 && z < 19.4 && [[[-50.75, -80.2], [-49.45, -72.8]], [[-49.45, -72.8], [-48.15, -65.2]], [[-48.15, -65.2], [-46.1, -54.8]]].some(([a, b]) => nearSeg(x, y, a, b, 2.2))) || nearSeg(x, y, [7.63, -2.15], [-5.8, -4.62], .55) || nearSeg(x, y, [16.95, 2.02], [7.63, -2.15], .55) || (Math.hypot(x - 7, y + 1.8) < 5.6 && z < 11.6 && y < 1) || (x > 10 && x < 17.6 && y > 17 && y < 19.8 && z < 9) || (x > 84 && x < 102 && y > 28 && y < 29.6 && z < 29);
 
 export function buildDetails(W, T, vis, col, inst) { const both = (f) => { f(vis); f(col); }; roadTunnel(W, vis, both); seaSteps(W.special.seasteps, vis, both); mermaid(vis, both, inst); fountain(W, vis, col); fronts(vis); churchyard(W, vis, both); carmine(W, vis, both); }
 
@@ -59,10 +60,10 @@ const put = (S, a, z, k, r) => S.map(([x, y]) => [a + (x * Math.cos(r) - y * Mat
 /** Whitewashed passage from the piazza to the beach, with the ceramic mermaid beside its mouth, from photographs. */
 function mermaid(vis, both, inst) {
   const A = [7.5, -1.5, 4.6], B = [9.98, -11.25, 3.58], HW = 2.3, SP = 1.35, RI = 1.95, F = frame(vis, A, [A[0] - B[0], A[1] - B[1]]), S = frame(vis, B, [B[0] - A[0], B[1] - A[1]]), z = 4.62, WH = hex('#ebe7dd'), mid = (f) => A.map((v, i) => v + (B[i] - v) * f);
-  both((g) => { vault(g, [A, mid(.25), mid(.5), mid(.75), B], HW, SP, RI, hex('#ddd8cc'), hex('#dcd6c9'), K.PLASTER, K.PLASTER); F.arch(g, -3.5, 4.7, 4.2, 9.2, HW, A[2] + SP, RI, 0, WH); S.arch(g, -3.1, 3.1, 2.6, 8.8, HW, B[2] + SP, RI, 0, WH); for (const [a, s] of [[-3.5, 1], [4.7, 1]]) g.quad(F.P(a, 0, 4.2), F.P(a, -1.2, 4.2), F.P(a, -1.2, 9.2), F.P(a, 0, 9.2), WH, K.PLASTER); g.quad(F.P(-3.5, 0, 9.2), F.P(4.7, 0, 9.2), F.P(4.7, -1.2, 9.2), F.P(-3.5, -1.2, 9.2), WH, K.PLASTER); for (const a of [-3.1, 3.1]) g.quad(S.P(a, 0, 2.6), S.P(a, -1.2, 2.6), S.P(a, -1.2, 8.8), S.P(a, 0, 8.8), WH, K.PLASTER); g.quad(S.P(-3.1, 0, 8.8), S.P(3.1, 0, 8.8), S.P(3.1, -1.2, 8.8), S.P(-3.1, -1.2, 8.8), WH, K.PLASTER); });
+  both((g) => { vault(g, [A, mid(.25), mid(.5), mid(.75), B], HW, SP, RI, hex('#ddd8cc'), hex('#dcd6c9'), K.PLASTER, K.PLASTER); F.arch(g, -3.5, 4.7, 4.2, 8.95, HW, A[2] + SP, RI, 0, WH); S.arch(g, -3.1, 3.1, 2.6, 8.8, HW, B[2] + SP, RI, 0, WH); for (const [a, s] of [[-3.5, 1], [4.7, 1]]) g.quad(F.P(a, 0, 4.2), F.P(a, -1.2, 4.2), F.P(a, -1.2, 8.95), F.P(a, 0, 8.95), WH, K.PLASTER); g.quad(F.P(-3.5, 0, 8.95), F.P(4.7, 0, 8.95), F.P(4.7, -1.2, 8.95), F.P(-3.5, -1.2, 8.95), WH, K.PLASTER); for (const a of [-3.1, 3.1]) g.quad(S.P(a, 0, 2.6), S.P(a, -1.2, 2.6), S.P(a, -1.2, 8.8), S.P(a, 0, 8.8), WH, K.PLASTER); g.quad(S.P(-3.1, 0, 8.8), S.P(3.1, 0, 8.8), S.P(3.1, -1.2, 8.8), S.P(-3.1, -1.2, 8.8), WH, K.PLASTER); });
   S.ring(0, B[2] + SP, HW, HW + .3, .04, hex('#a5785a'), K.BRICK, RI / HW, 0, Math.PI, 20);
   // green window with its white balcony above the arch
-  { const b = 9.22, a = -.1; F.box(a, -.1, b, b + 2.75, 1.75, .5, hex('#e6dfd0'), K.PLASTER); F.rect(a - .68, a + .68, b + .05, b + 2.5, .17, GREEN); for (const s of [-.35, .35]) F.rect(a + s - .22, a + s + .22, b + .75, b + 2.35, .19, hex('#6d7f82')); F.box(a, .4, b - .22, b, 2.7, 1.15, hex('#ded8ca'), K.PLASTER); for (const h of [.12, .98]) { F.box(a, .93, b + h, b + h + .045, 2.6, .045, WASH); for (const s of [-1.3, 1.3]) F.box(a + s, .45, b + h, b + h + .045, .045, .95, WASH); } for (let k = -1.3; k <= 1.31; k += .13) F.box(a + k, .93, b, b + 1, .022, .022, WASH); for (const s of [-1.3, 1.3]) for (let k = .05; k < .9; k += .13) F.box(a + s, k, b, b + 1, .022, .022, WASH); }
+  { const b = 8.15, a = -.1; F.box(a, -.1, b, b + 2.42, 1.75, .5, hex('#e6dfd0'), K.PLASTER); F.rect(a - .68, a + .68, b + .05, b + 2.25, .17, GREEN); for (const s of [-.35, .35]) F.rect(a + s - .22, a + s + .22, b + .6, b + 2.12, .19, hex('#6d7f82')); F.box(a, .3, b - .16, b, 1.9, .8, hex('#ded8ca'), K.PLASTER); for (const h of [.12, .98]) { F.box(a, .66, b + h, b + h + .045, 1.84, .045, WASH); for (const s of [-.92, .92]) F.box(a + s, .33, b + h, b + h + .045, .045, .68, WASH); } for (let k = -.92; k <= .93; k += .13) F.box(a + k, .66, b, b + 1, .022, .022, WASH); for (const s of [-.92, .92]) for (let k = .05; k < .64; k += .13) F.box(a + s, k, b, b + 1, .022, .022, WASH); }
   // mermaid, dolphins, fish and starfish in painted ceramic relief
   { const a = 2.45, y = 6.75, t = .05, HAIR = hex('#4a2415'), SKIN = hex('#c08a63'), TAIL = hex('#2f86ad'), d = .05; F.shape([[a - .12, y + 1.42], [a - .3, y + 1.3], [a - .36, y + 1.02], [a - .56, y + .86], [a - .5, y + .66], [a - .66, y + .5], [a - .44, y + .4], [a - .3, y + .3], [a - .2, y + .5], [a - .1, y + .62], [a + .1, y + .62], [a + .24, y + .42], [a + .34, y + .56], [a + .26, y + .8], [a + .34, y + 1.0], [a + .22, y + 1.3], [a + .06, y + 1.44]], d, HAIR, K.PLAIN, t); // hair
     for (const [u, v, r] of [[-.55, .78, .09], [-.6, .47, .1], [-.4, .34, .08], [.33, .5, .07]]) F.ring(a + u, y + v, r * .4, r, d + .02, hex('#5d3019'), K.PLAIN, 1, 0, 6.2832, 12, .03);
@@ -128,7 +129,7 @@ function churchyard(W, vis, both) {
 
 /** Santa Maria del Carmine at the top of the town, from a photograph taken on its steps. */
 function carmine(W, vis, both) {
-  const { front: [A, B], z } = W.special.carmine, L = Math.hypot(B[0] - A[0], B[1] - A[1]), F = frame(vis, A, [(B[1] - A[1]) / L, -(B[0] - A[0]) / L]), CR = hex('#efe6c8'), PE = hex('#e3bd8f'), YE = hex('#d39a3c'), PALE = hex('#e6dfc6'), WH = hex('#efece4'), RF = hex('#5b4a40'), D = 17, a0 = 4.6, a1 = 15.1, c = (a0 + a1) / 2, E = 9.5, G = 13.6, P = F.P;
+  const { front: [A, B], z } = W.special.carmine, L = Math.hypot(B[0] - A[0], B[1] - A[1]), F = frame(vis, A, [(B[1] - A[1]) / L, -(B[0] - A[0]) / L]), CR = hex('#efe6c8'), PE = hex('#e3bd8f'), YE = hex('#d39a3c'), PALE = hex('#e6dfc6'), WH = hex('#efece4'), RF = hex('#9c4034'), D = 17, a0 = 4.6, a1 = 15.1, c = (a0 + a1) / 2, E = 9.5, G = 13.6, P = F.P;
   both((g) => { const bx = (u0, u1, d0, d1, h0, h1, col) => F.box((u0 + u1) / 2, (d0 + d1) / 2, z + h0, z + h1, u1 - u0, d1 - d0, col, K.PLASTER, g); bx(3.6, a1, -D, 0, -9, E, CR); for (const d of [0, -D]) g.tri(P(a0, d, z + E), P(a1, d, z + E), P(c, d, z + G), CR, K.PLASTER); for (const s of [-1, 1]) g.quad(P(c, .3, z + G + .16), P(c, -D - .2, z + G + .16), P(c + s * 5.7, -D - .2, z + E - .06), P(c + s * 5.7, .3, z + E - .06), RF, K.TILE); bx(0, 3.6, -3.6, .25, -9, 7.6, PALE); bx(0, 3.6, -3.6, .25, 7.6, 11.3, PALE); });
   for (const s of [-1, 1]) for (const [d, w, col] of [[.12, .42, PE], [.3, .16, RF]]) { const q = (t, h) => P(c + s * t, d, z + h); vis.quad(q(5.65, E - .1), q(5.65, E - .1 + w), q(0, G + .1), q(0, G + .1 - w), col, K.PLASTER); }
   // front: plinth, pilasters, two cornices, door and arched window

@@ -212,11 +212,16 @@ H = np.maximum(H, .4 + dl * .25) if True else H
 blds = unary_union([g for g, p in load('building') if g.intersects(core)]); shapely.prepare(blds)
 lanes = unary_union([s['g'] for s in open_streets])
 clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
+# hillsides that photographs show as stepped lemon terraces: above the west side of town, round the Carmine, and under the eastern cliff
+TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(26, 60), (60, 50), (110, 70), (142, 110), (140, 212), (60, 214), (10, 170), (-10, 120)])]); shapely.prepare(TERRZ)
+def TERR(X, Y): return shapely.contains_xy(TERRZ, X, Y)
+def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)) | ((X > 38) & (X < 141) & (Y > 103) & (Y < 212)), 178, np.where((X < -58) & (Y < 60), 128, 92))   # mapped orchards run right up the slope
 def cliffs(H, X, Y, clear):
     # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
     gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
     h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 46, 122
     c = lo + (hi - lo) / (1 + np.exp(-(h - 82) / 4.2)); w = np.clip((clear - 12) / 18, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
+    w = w * (1 - np.clip(gaussian_filter((TERR(X, Y) & (H < TTOP(X, Y))).astype(float), 3.5), 0, 1))
     return H + (c - H) * w * .92
 H = cliffs(H, X, Y, clear)
 fix = np.full(H.shape, np.nan)
@@ -400,7 +405,35 @@ hv, hf_, hl, T = headland(T)
 # the sailors' anchor stands on the outcrop between the quay and the spit; seat it on the rock surface as built
 _r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4]; _top = lambda x, y: max(_r[np.hypot(_r[:, 0] - x, _r[:, 1] - y) < .7][:, 2], default=-9); _p = max(_c, key=lambda p: min(p[2], _top(p[0] + 1.62 * math.cos(4), p[1] + 1.62 * math.sin(4)) + .35)); _q = _r[np.hypot(_r[:, 0] - _p[0], _r[:, 1] - _p[1]) < .8]
 special_anchor = [round(float(v), 2) for v in (_p[0], _p[1], np.percentile(_q[_q[:, 2] > _p[2] - 1.2][:, 2], 60))]; print('anchor', special_anchor, 'top', _p[2])
-rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, np.where(td < 18, 0, clear), (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
+# ---------- the sports pitch by the Carmine sits on a walled platform ----------
+pit = Polygon([(-74.4, 193.3), (-63.9, 206.1), (-41.5, 187.8), (-52.0, 175.0)]); m = shapely.contains_xy(pit.buffer(1), X, Y); PITZ = round(float(np.median(TG[m])), 2); T[m] = np.minimum(T[m], PITZ - .3); TG[m] = np.minimum(TG[m], PITZ); m = ~m & (shapely.distance(pit, pts) < 5) & ~fx; T[m] = np.minimum(T[m], PITZ + .4); TG[m] = np.minimum(TG[m], PITZ + .4)
+m = (shapely.distance(LineString([(-50.75, -80.2), (-49.45, -72.8), (-48.15, -65.2), (-46.1, -54.8)]), pts) < 3.4) & (T > 13); T[m] = np.minimum(T[m], 12.9); TG[m] = T[m]
+# ---------- lemon terraces: beds cut along the contours, with a dry-stone wall under each ----------
+import contourpy
+def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 5]
+TH = 2.7; S_ = gaussian_filter(TG, 1.3); gy, gx = np.gradient(S_, ST); sl_ = np.hypot(gx, gy)
+_brk = gaussian_filter(np.random.default_rng(8).standard_normal(X.shape), 5); _brk /= _brk.std()   # outcrops and scrub interrupt the beds
+m = TERR(X, Y) & (sl_ > .2) & (sl_ < 1.45) & (S_ > 13) & (S_ < TTOP(X, Y) + 8 + 9 * _brk) & (_brk < 1.15) & ~fx & ~sea & (clear > 1.6) & (td > 13) & (shapely.distance(pit, pts) > 1.5)
+m = binary_dilation(binary_erosion(m), iterations=1); hs_ = ST / 2
+tz = unary_union([box(a - hs_, b - hs_, a + hs_, b + hs_) for a, b in zip(X[m], Y[m])]).buffer(1.6).buffer(-2.9).buffer(1.1).simplify(.5); tz = tz.difference(lanes.buffer(1.6)).difference(blds.buffer(.9))
+tz = unary_union([g for g in polys(tz) if g.area > 90]); shapely.prepare(tz)
+_ny, _nx = np.mgrid[0:(X.shape[0] - 1) * 2 + 1, 0:(X.shape[1] - 1) * 2 + 1] / 2; SF = map_coordinates(S_, [_ny, _nx], order=1); CG = contourpy.contour_generator(X[0, 0] + _nx * ST, Y[0, 0] + _ny * ST, SF, fill_type='OuterOffset'); beds = []; tr_ = random.Random(3)
+def sat(x, y): return map_coordinates(S_, [(np.atleast_1d(y) + 240) / ST, (np.atleast_1d(x) + 330) / ST], order=1)
+for k in range(4, 71):
+    pp, oo = CG.filled(k * TH, (k + 1) * TH)
+    for P_, O_ in zip(pp, oo):
+        rr_ = [P_[a:b] for a, b in zip(O_[:-1], O_[1:])]
+        g = Polygon(rr_[0], rr_[1:]).buffer(0)
+        if not g.intersects(tz): continue
+        for q in polys(g.intersection(tz).simplify(.3)):
+            if q.area < 9 or q.buffer(-.55).is_empty: continue
+            z_ = round((k + .5) * TH, 2); R_, W_ = [], []
+            for c in [q.exterior, *q.interiors]:
+                p_ = np.asarray(c.coords)[:-1]; e_ = np.roll(p_, -1, 0); mid_ = (p_ + e_) / 2; R_.append([int(round(v * 10)) for v in p_.ravel()]); W_.append([int(v < (k + .75) * TH) for v in sat(mid_[:, 0], mid_[:, 1])])
+            beds.append((q, dict(z=z_, r=R_, w=W_, **({'n': 1} if 14 < q.area < 260 and tr_.random() < .2 else {}))))
+m = shapely.contains_xy(tz.buffer(-.4), X, Y); T[m] = np.minimum(T[m], S_[m]) - TH * .5 - .5
+print('terraces', round(tz.area), 'm2', len(beds), 'beds')
+rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, np.where((td < 18) | (shapely.distance(tz, pts) < 1.5), 0, clear), (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
 rock_v, rock_f = simplify(rock_v, rock_f, .5); hv, hf_ = simplify(hv, hf_, .6)
 rock_f = np.concatenate([rock_f, hf_ + len(rock_v)]); rock_v = np.concatenate([rock_v, hv]); ledge = np.concatenate([ledge, hl])
 print('voxel cliffs', len(rock_v), 'vertices', len(rock_f), 'triangles', len(ledge), 'ledge plants')
@@ -435,7 +468,6 @@ passages = [s for s in segs if s['cov']]
 opens = unary_union([LineString(s['pts']).buffer(s['w'] / 2 - .15, cap_style='flat') for s in segs if not s['cov'] and not s['bridge']])
 opens = opens.union(stair_zone)
 roadclear = unary_union([LineString(s['pts']).buffer(3.6, cap_style='flat') for s in highway if not s['cov']])
-def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 5]
 def cells(p, rnd, lim):
     if p.area < lim: return [p]
     c = np.array(p.minimum_rotated_rectangle.exterior.coords); e = np.diff(c, axis=0); l = np.hypot(*e.T); i = int(np.argmax(l[:2]))
@@ -584,12 +616,20 @@ for g, p in load('land_use'):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
 occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), terrace.buffer(1), playsq.buffer(1), *[g.buffer(.8) for _, g in strips], *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
+lemons = [l for l in lemons if not tz.contains(Point(l)) and map_coordinates(sl_, [[(l[1] + 240) / ST], [(l[0] + 330) / ST]], order=1)[0] < 1.0]
+for q, b in beds:
+    i_ = q.buffer(-.75)
+    if i_.is_empty: continue
+    for a, b_ in inside(i_, 2.5, rnd, .3):
+        if rnd.random() < .86: lemons.append([round(a, 1), round(b_, 1), b['z']])
+special['pitch'] = dict(c=[-57.95, 190.55], a=-.685, l=28.9, w=16.6, z=PITZ)
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 4.0, rnd, .5):
     if occupied.contains(Point(a, b_)) or ocean.contains(Point(a, b_)): continue
     e = 2; sl = math.hypot(*(ground(a + e, b_) - ground(a - e, b_)), *(ground(a, b_ + e) - ground(a, b_ - e))) / 4
     if hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
     if Point(a, b_).distance(tl_) < 11 or Point(a, b_).distance(Polygon(carmine)) < 4 or math.hypot(a + 80, b_ - 203) < 9 or yard.distance(Point(a, b_)) < 4: continue
+    if tz.contains(Point(a, b_)) and rnd.random() > .3 or pit.distance(Point(a, b_)) < 3: continue
     if ground(a, b_)[0] < 5 or sl > 1.9 or rnd.random() < sl * .33: continue
     bush.append([round(a, 1), round(b_, 1)])
 groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'LineString' and g.intersects(core)]
@@ -616,6 +656,6 @@ def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridg
     return o
 sr += heap(spit, 4.6, 2.3, .75, 1.25, 1.45) + heap(LineString([(80.5, -43.4), (86, -43.6), (95, -42.4), (104.4, -39.6), (112.3, -28.3), (120, -16.5), (126, -7.5), (125.6, -1)]), 1.9, 1.9, .65, 1.2, 1.4)
 lamps = [l for l in lamps if not cp.buffer(.6).contains(Point(l[0], l[1])) or l[2] > 12]
-W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
+W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, terraces=dict(h=TH, beds=[b for _, b in beds]), lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); import gzip; open(f'{A.out}/terrain.dat', 'wb').write(gzip.compress(bio, 9, mtime=0))  # gzip; the app inflates it itself
