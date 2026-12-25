@@ -5,7 +5,7 @@ const arc = (r, z, n = 8, k = 1) => Array.from({ length: n + 1 }, (_, i) => { co
 
 export function buildLandmarks(W, T, vis, col, inst) {
   const both = (f) => { f(vis); f(col); };
-  collegiata(W.special.collegiata, vis, both, T, inst); birecto(W.special.birecto, vis, both, T); ziro(W.special.ziro, vis, both, T); bando(W.special.bando, vis, both, T);
+  collegiata(W.special.collegiata, vis, both, T, inst); birecto(W.special.birecto, vis, both, T); beachway(W.special.beachway, vis, both); ziro(W.special.ziro, vis, both, T); bando(W.special.bando, vis, both, T);
   { const d = W.special.duomo; both((g) => { g.prism(d.ring, d.z - 4, d.z + 15, CREAM, K.PLASTER, hex('#a8623f'), K.TILE); }); vis.box(d.c[0] + 26, d.c[1] + 16, d.z, d.z + 24, 7, 7, .15, WHITE, K.PLASTER); vis.lathe(d.c[0] + 26, d.c[1] + 16, [[2.6, d.z + 24], [2.6, d.z + 29], ...arc(2.6, d.z + 29, 6, 1.4)], 16, MAJG, K.MAJOLICA); }
   { let q = 5; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (const [x, y, r] of W.searocks) boulder(vis, x, y, .1 + rnd() * .5, r, rnd, hex(['#7d766a', '#6a645a', '#8f887b'][Math.floor(rnd() * 3)])); }
   for (const l of W.groynes) both((g) => groyne(l, g)); for (const r of W.breakwaters) both((g) => rocks(r, g));
@@ -133,6 +133,23 @@ function birecto(s, vis, both, T) {
 
   // tiled range behind the gate house
   bx(vis, 9.6, -6.6, 14.8, 16.2, 2.8, 5.2, hex('#e7e1d4')); vis.quad(at(8.1, -3.8, 16.1), at(11.1, -3.8, 16.1), at(11.1, -9.3, 17.7), at(8.1, -9.3, 17.7), hex('#9c6a4c'), K.TILE); vis.quad(at(8.2, -9.2, 14.8), at(8.2, -4, 14.8), at(8.2, -4, 16.1), at(8.2, -9.2, 17.6), hex('#e7e1d4'), PL);
+}
+/** Via dei Dogi's passage from the piazza to the beach: a brick barrel vault on plastered walls, wide enough for a car, with brick arches on both faces. */
+function beachway(s, vis, both) {
+  const R = s.road.filter((p, i) => !i || Math.hypot(p[0] - s.road[i - 1][0], p[1] - s.road[i - 1][1]) > .1), a = R[0], b = R.at(-1), l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], HW = 2.4, SP = 1.95, OLD = hex('#e3d3b4'), BASE = hex('#b9ab92'), BR = hex('#8a5a3c'), N = 20, G = 8;
+  const at = (t, u, h) => { const f = t / l; return [a[0] + d[0] * t + d[1] * u, a[1] + d[1] * t - d[0] * u, a[2] + (b[2] - a[2]) * Math.min(1, Math.max(0, f)) + h]; }, T0 = -.12, T1 = l + .12; // u is positive to the west
+  const A = Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI * i / N; return [-Math.cos(t), Math.sin(t)]; });
+  both((g) => { for (let k = 0; k < G; k++) { const p = T0 + (T1 - T0) * k / G, q = T0 + (T1 - T0) * (k + 1) / G;
+    for (let i = 0; i < N; i++) { const [x, y] = A[i], [X, Y] = A[i + 1]; g.quad(at(p, x * HW, SP + y * HW), at(q, x * HW, SP + y * HW), at(q, X * HW, SP + Y * HW), at(p, X * HW, SP + Y * HW), BR, K.VAULT); }
+    for (const e of [-1, 1]) { const w = (h0, h1, u0, u1, c, m) => g.quad(at(p, e * u0, h0), at(q, e * u0, h0), at(q, e * u1, h1), at(p, e * u1, h1), c, m); w(-.8, SP - .1, HW, HW, BASE, K.PLASTER); w(SP - .1, SP - .1, HW, HW - .08, BR, K.BRICK); w(SP - .1, SP + .02, HW - .08, HW - .08, BR, K.BRICK); w(SP + .02, SP + .02, HW - .08, HW, BR, K.BRICK); } }
+    for (const [t, o] of [[T0, -1], [T1, 1]]) { const top = 9.2 - at(t, 0, 0)[2], F = 2.75, W = 2.4 + .42; const f = (u0, h0, u1, h1, h2, h3, c, m, z = 0) => g.quad(at(t + o * z, u0, h0), at(t + o * z, u1, h1), at(t + o * z, u1, h2), at(t + o * z, u0, h3), c, m);
+      for (const e of [-1, 1]) f(e * HW, -.8, e * F, -.8, top, top, OLD, K.PLASTER);
+      for (let i = 0; i < N; i++) { const [x, y] = A[i], [X, Y] = A[i + 1]; f(x * HW, SP + y * HW, X * HW, SP + Y * HW, top, top, OLD, K.PLASTER); f(x * HW, SP + y * HW, X * HW, SP + Y * HW, SP + Y * W, SP + y * W, BR, K.VAULT, .06); // brick ring
+        g.quad(at(t + o * .06, x * HW, SP + y * HW), at(t, x * HW, SP + y * HW), at(t, X * HW, SP + Y * HW), at(t + o * .06, X * HW, SP + Y * HW), BR, K.VAULT); } } });
+  // outer half of the brick ring
+  for (const [t, o] of [[T0, -1], [T1, 1]]) for (let i = 0; i < N; i++) { const [x, y] = A[i], [X, Y] = A[i + 1], W = HW + .42, p = at(t + o * .07, x * HW, SP + y * HW), q = at(t + o * .07, X * HW, SP + Y * HW), r = at(t + o * .07, X * W, SP + Y * W), v = at(t + o * .07, x * W, SP + y * W); vis.quad(p, q, r, v, BR, K.VAULT); }
+  { const p = at(T0 - .06, .2, 0); vis.box(p[0], p[1], 9.05, 9.3, 6, .3, 0, hex('#efe8da'), K.PLASTER); }
+  for (const u of [-3.4, -4.6]) { const p = at(-.75, u, 0), z = 4.62; vis.box(p[0], p[1], z, z + .55, .7, .7, .1, hex('#a9a08f'), K.PLASTER); for (let i = 0; i < 7; i++) { const c = i * .9, r = .2 + (i % 3) * .05; vis.lathe(p[0] + Math.cos(c) * r, p[1] + Math.sin(c) * r, [[0, z + .5], [.17, z + .66], [.13, z + .86], [0, z + .95]], 5, hex(i % 3 ? '#3b5a2c' : '#a8262a'), K.PLAIN); } }
 }
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const col4 = (both, vis, a, b, c, d) => both((g) => { if (g !== vis) g.quad(a, b, c, d, WHITE, 0); });
