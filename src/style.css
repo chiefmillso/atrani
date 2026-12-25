@@ -31,3 +31,7 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 #bigmap .tools { position: absolute; top: 18px; right: 20px; display: flex; gap: 8px; } #bigmap .tools button { background: rgb(11 42 58 / .9); height: 44px; min-width: 44px; }
 #fps { position: absolute; top: 256px; right: 18px; width: 190px; padding: 4px 0; border-radius: 7px; text-align: center; font-variant-numeric: tabular-nums; background: rgb(11 42 58 / .7); pointer-events: none; }
 @media (max-width: 900px) { #mapopen { top: 144px; width: 120px; } #fps { top: 186px; width: 120px; } #bigmap p { top: 74px; max-width: calc(100vw - 40px); } }
+
+/* Phones: the view comes first. No landmark notes and no corner map; a small button still opens the full map. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) { #map, #card { display: none !important; } #mapopen { top: 14px; right: 12px; width: 64px; font-size: 0; } #mapopen::after { content: 'Map'; font-size: 14px; } #fps { top: 58px; right: 12px; width: 64px; } #stick { bottom: 172px; } }
+@media (pointer: coarse) and (max-height: 500px) { #stick { bottom: 84px; } }
