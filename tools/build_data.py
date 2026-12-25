@@ -291,7 +291,7 @@ def fbm(X, Y, s, o=4):
         out = out + map_coordinates(n, [(Y * f) % 260, (X * f) % 260], order=1, mode='wrap') / 2 ** k
     return out
 near = np.minimum(1, dl / 22)
-H = np.maximum(H, .4 + dl * .25) if True else H
+H = np.maximum(H, np.minimum(.4 + dl * .25, gorge(X, Y)))   # low ground rises from the shore, but must not fill the valley
 ONFACE = Polygon([(40, 145), (58, 145), (58, 162), (40, 162)]).centroid.buffer(9)   # a mapped outline that falls on the sheer face
 blds = unary_union([g for g, p in load('building') if g.intersects(core) and not (g.centroid.within(ONFACE))]); shapely.prepare(blds)
 lanes = unary_union([s['g'] for s in open_streets])
