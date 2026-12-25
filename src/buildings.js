@@ -56,7 +56,7 @@ export function buildBuildings(W, T, vis, col, inst) {
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
     const hull = THREE.ShapeUtils ? ring.every((p, i) => { const q = ring[(i + 1) % ring.length]; return (q[0] - p[0]) * (cy - p[1]) - (q[1] - p[1]) * (cx - p[0]) > .4; }) : false; // star-shaped about its centre
     const tone = .84 + r2() * .2, warm = 1 - r2() * .1; c[0] *= tone; c[1] *= tone * (.985 + warm * .015); c[2] *= tone * warm; // no two houses share quite the same limewash
-    if (b.cream) c.splice(0, 3, ...hex(b.cream === 1 ? '#e6d3a6' : '#ebe4d6')); if (b.sch) c.splice(0, 3, ...hex('#efe5d4')); let style = b.bel || b.sch ? (r(), 'flat') : r() < .55 ? 'flat' : r() < .72 ? 'vault' : 'tile'; if (!hull || holes.length || area > 170) style = area > 260 && hull && !b.pal && !b.cp ? 'tile' : 'flat';
+    if (b.cream) c.splice(0, 3, ...hex(b.cream === 1 ? '#e6d3a6' : '#ebe4d6')); if (b.sch) c.splice(0, 3, ...hex('#efe5d4')); if (b.tint) c.splice(0, 3, ...hex(b.tint)); if (b.pz) c.splice(0, 3, ...hex('#f1ece1')); if (b.tint) c.splice(0, 3, ...hex(b.tint)); let style = b.bel || b.sch ? (r(), 'flat') : r() < .55 ? 'flat' : r() < .72 ? 'vault' : 'tile'; if (!hull || holes.length || area > 170) style = area > 260 && hull && !b.pal && !b.cp ? 'tile' : 'flat';
     const base = b.zc ?? b.z0, wallTop = style === 'flat' ? b.top : b.top - .2;
     const draw = (rs, z0, z1) => rs.forEach((q, qi) => q.forEach((a, i) => { const e = q[(i + 1) % q.length]; for (const g of [vis, col]) g.wall(a, e, z0, z1, c, K.PLASTER); }));
     const band = b.old && b.top > 13 && Math.max(b.bel ? 8.95 : 9.2, base); // whitewashed ground floor with a string course, as round the piazza

@@ -71,7 +71,16 @@ nid = {}
 def node(c):
     k = (round(c[0], 1), round(c[1], 1)); return nid.setdefault(k, len(nid))
 for s in segs: s['n'] = [node(c) for c in s['pts']]
-N = len(nid); P = np.array(list(nid)); base = dsm(P[:, 0], P[:, 1])
+# The elevation model is a surface model: in town it includes the houses, and it smears the cliff behind them into the back rows. Measured against
+# street photographs from the belvedere the upper houses stand about half as far above the valley street as it says, with the rock face rising straight behind.
+_bt = [g for g, p in load('building') if g.intersects(box(-190, -40, 118, 262)) and dsm(np.array([g.centroid.x]), np.array([g.centroid.y]))[0] < 100]
+_cl = unary_union([g.buffer(9) for g in _bt]); _cl = max(getattr(_cl, 'geoms', [_cl]), key=lambda g: g.area).buffer(-7); shapely.prepare(_cl); print('town cluster', _cl.bounds, round(_cl.area))
+VAL = np.array([(60, 12, 4.6), (10, 14, 4.6), (-12, 46, 7), (-65, 93, 14), (-101, 128, 20), (-121, 161, 27), (-143, 209, 29), (-150, 260, 34)], float); _vl = LineString(VAL[:, :2]); _vc = np.r_[0, np.cumsum(np.hypot(*np.diff(VAL[:, :2], axis=0).T))]
+def settle(x, y, z_):
+    p = shapely.points(x, y); w = np.clip(1 - shapely.distance(_cl, p) / 11, 0, 1); w = w * w * (3 - 2 * w)
+    zt = np.interp(shapely.line_locate_point(_vl, p), _vc, VAL[:, 2]) + 14 + 10 * np.clip((np.asarray(x, float) - 45) / 30, 0, 1)
+    return z_ - np.maximum(0, z_ - zt) * .5 * w
+N = len(nid); P = np.array(list(nid)); base = settle(P[:, 0], P[:, 1], dsm(P[:, 0], P[:, 1]))
 # ANCHOR heights (lon, lat, z)
 ANCH = [(14.60883, 40.63592, 4.6, 0), (14.60908, 40.63596, 4.7, 0), (14.60876, 40.63600, 4.6, 0), (14.60877, 40.63582, 4.0, 0),
         (14.60865, 40.63648, 8.5, 0), (14.608704, 40.636315, 7.1, 0), (14.60820, 40.63668, 12.0, 0), (14.60765, 40.63705, 20.0, 0), (14.60742, 40.63735, 27.0, 0),
@@ -112,7 +121,7 @@ for s in highway:
         for i, t in zip(s['n'], c_): add([(i, 1)], float(np.interp(t, [0, 90, 190, c_.max()], [12.5, 14.0, 13.6, 9.5])), 40)
 # steps up to the Carmine: a broad flight that levels out along the church front
 for q_, h_ in (((-79, 197), 78.3), ((-81, 201), 80.0), ((-82, 209), 82.9), ((-78, 213), 83.1), ((-73, 218), 84.4)):
-    i = int(np.argmin(np.hypot(*(P - np.array(q_)).T))); add([(i, 1)], h_, 14)
+    i = int(np.argmin(np.hypot(*(P - np.array(q_)).T))); add([(i, 1)], float(settle(np.array([q_[0]]), np.array([q_[1]]), np.array([h_]))[0]), 14)
 z = sparse.linalg.lsqr(sparse.csr_matrix((V, (R, C)), (eq, N)), np.array(Bv), iter_lim=8000)[0]
 z = np.maximum(z, 1.6)
 piazza = [g for g, p in load('land_use') if name(p) == 'Piazza Umberto Primo'][0]
@@ -137,7 +146,51 @@ for s in segs:
 j = int(np.argmin(beachway['pts'][:, 1])); z[beachway['n'][j]] = 3.65; ramp(beachway, 0, len(beachway['n']) - 1); z[lower['n'][int(np.argmin(lower['pts'][:, 1]))]] = 3.06; ramp(lower, 0, len(lower['n']) - 1)
 for s in segs:
     if s['name'] == 'Vicolo Montone': q = np.asarray(s['pts']); ramp(s, *sorted((int(np.argmin(np.hypot(*(q - k).T))) for k in ([-26.2, 26.2], [-9.4, 22.4]))))
+# Via dei Dogi climbs at an even grade from the passage to the point where the level square in front of the school meets it
+TZ = 13.92
+dogi = next(s for s in segs if s['name'] == 'Via dei Dogi' and not s['cov'] and min(np.hypot(*(np.asarray(s['pts'])[k] - [-12.29, 46.11])) for k in (0, -1)) < 1.5 and s['g'].length > 40)
+_q = np.asarray(dogi['pts']); _s = 1 if _q[0, 1] < _q[-1, 1] else -1; dq = _q[::_s]; dn = dogi['n'][::_s]; DG = LineString(dq); z[dn[-1]] = TZ
+dz_ = lambda p: float(np.interp(DG.project(Point(p)), [0, DG.length], [z[dn[0]], TZ])); print('dogi', dq[0].round(1), dq[-1].round(1), 'rise', round(TZ - z[dn[0]], 2), 'over', round(DG.length))
+old_ = z.copy()
+for n_, p_ in zip(dn, dq): z[n_] = dz_(p_)
+for s in segs:
+    q = np.asarray(s['pts'])
+    if s['name'] == 'Piazzale Europa': z[s['n']] = np.where(np.asarray(s['n']) == dn[-1], TZ, TZ - .02)
+    elif s['cls'] == 'footway' and max(DG.distance(Point(p)) for p in q) < 13 and np.mean(z[s['n']]) < 14 and q[:, 1].min() > 55: z[s['n']] = [dz_(p) for p in q]
+    elif s['name'] == 'Via dei Dogi' and s is not dogi and dn[-1] in s['n']:   # ease the next stretch uphill into the lower meeting point
+        L_ = LineString(q); t0_ = L_.project(Point(dq[-1])); z[s['n']] = [z[n_] if n_ == dn[-1] else z[n_] - (old_[dn[-1]] - TZ) * max(0, 1 - abs(L_.project(Point(p)) - t0_) / 45) for n_, p in zip(s['n'], q)]
+for s in segs:   # stairs that start from these streets keep their upper end and meet the new level at the bottom
+    if s['cls'] == 'steps':
+        q = np.asarray(s['pts']); d_ = z[s['n']] - old_[s['n']]; k = np.flatnonzero(np.abs(d_) > .05); c = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+        if len(k) and len(k) < len(q): z[s['n']] = [z[n_] if i in k else old_[n_] + d_[k[0]] * max(0, 1 - abs(c[i] - c[k[0]]) / 9) for i, n_ in enumerate(s['n'])]
 for s in segs: s['z'] = z[s['n']]
+# the stair beside the passage mouth lands in the recess between the gable and the house, clear of the carriageway
+for s in segs:
+    q = np.asarray(s['pts'])
+    if s['cls'] == 'steps' and np.hypot(*(q - [-12.3, 46.1]).T).min() < .8 and np.hypot(*(q - [2.6, 50.8]).T).min() < .8:
+        L_ = LineString(q); a_, b_ = sorted((L_.project(Point(-8.6, 47.27)), L_.project(Point(2.6, 50.8)))); t_ = np.linspace(a_, b_, 9); hi, lo = float(s['z'].max()), 7.2; up_ = L_.interpolate(a_).x < L_.interpolate(b_).x
+        s['pts'] = np.array([L_.interpolate(v).coords[0] for v in t_]); s['z'] = np.linspace(lo, hi, 9) if up_ else np.linspace(hi, lo, 9); s['g'] = LineString(s['pts']); print('passage stair', s['pts'][0].round(1), s['pts'][-1].round(1))
+# ---------- the walkway to the Collegiata: broad steps on a masonry wall along the coast road, a landing, a flight up to the churchyard and one down to Largo Maddalena ----------
+_hw = np.concatenate([np.asarray(s['pts']) if np.asarray(s['pts'])[0, 0] < np.asarray(s['pts'])[-1, 0] or np.asarray(s['pts'])[0, 1] < np.asarray(s['pts'])[-1, 1] else np.asarray(s['pts'])[::-1] for s in segs if s['cls'] == 'primary' and not s['cov'] and 60 < np.asarray(s['pts'])[:, 0].max() < 135 and np.asarray(s['pts'])[:, 1].max() > -10 and np.asarray(s['pts'])[:, 1].min() < 80])
+_hs = [s for s in segs if s['cls'] == 'primary' and not s['cov']]; _ln = shapely.line_merge(unary_union([s['g'] for s in _hs])); _ln = min(getattr(_ln, 'geoms', [_ln]), key=lambda g: g.distance(Point(122.5, 15)))
+if _ln.project(Point(118, -11.7)) > _ln.project(Point(122, 30)): _ln = LineString(list(_ln.coords)[::-1])
+_hp = np.concatenate([np.asarray(s['pts']) for s in _hs]); _hz = np.concatenate([s['z'] for s in _hs])
+def road_z(t): p = _ln.interpolate(t); d = np.hypot(*(_hp - [p.x, p.y]).T); i = np.argsort(d)[:2]; w = 1 / (d[i] + .01); return float((_hz[i] * w).sum() / w.sum())
+def beside(t, o): e_ = 1.2 + 5 * max(0, 1 - max(0, t - _ln.project(Point(115.6, -15.1))) / 16); a, b = np.array(_ln.interpolate(t - e_).coords[0]), np.array(_ln.interpolate(t + e_).coords[0]); d = (b - a) / np.hypot(*(b - a)); return np.array(_ln.interpolate(t).coords[0]) + np.array([-d[1], d[0]]) * o
+WO, SW, LZ, SQ = 3.85, 4.4, 22.3, 21.0; rt_ = lambda x, y: _ln.project(Point(x, y)); tA, tB, tC, tD, tE, tF = rt_(115.6, -15.1), rt_(122.6, 19.0), rt_(122.4, 26.0), rt_(122.1, 30.0), rt_(119.2, 58.3), rt_(114.4, 81.6)
+zA = road_z(tA) + .02; ts_ = np.arange(tA, tB, 1.05); ts_ = np.r_[ts_[:-1], tB]; h_ = np.interp(ts_ - tA, [0, 7.4, tB - tA], [zA, zA + 3, LZ])
+mk = lambda cls, pts, z_, w, nm='': dict(name=nm, cls=cls, pts=np.array(pts, float), z=np.array(z_, float), w=w, g=LineString(pts), cov=False, bridge=False, n=[])
+mid_ = WO + SW / 2; foot_ = beside(tA, mid_); _r0 = np.array(_ln.interpolate(rt_(111.6, -17.6)).coords[0])
+gone = lambda s: (lambda q: s['cls'] in ('steps', 'footway', 'residential') and not s['cov'] and ((s['cls'] == 'steps' and q[:, 0].min() > 105 and q[:, 0].max() < 118 and q[:, 1].min() > -21 and q[:, 1].max() < 32) or (s['cls'] == 'residential' and np.hypot(*(q - [115.9, 30.7]).T).min() < 1.5)))(np.asarray(s['pts']))
+print('walkway replaces', [(s['cls'], np.asarray(s['pts'])[0].round()) for s in segs if gone(s)]); segs = [s for s in segs if not gone(s)]
+tl2 = np.arange(tD, tF - 1, 2.6); tl2 = np.r_[tl2, tF]; lo2 = np.interp(tl2, [tD, tE, tF], [WO + 3.1, WO + 3.1, 0]); lane2 = mk('residential', [beside(t, o) if o > .1 else _ln.interpolate(t).coords[0] for t, o in zip(tl2, lo2)], np.interp(tl2, [tD, tE, tF], [SQ, SQ, road_z(tF)]), 6.2, 'Largo Maddalena')
+lane2['wl'] = np.full(len(tl2), 3.1); lane2['wr'] = np.clip(lo2 - WO + .0, .4, 3.1)
+LX = beside((tB + tC) / 2, WO + SW - .3)
+walk_ = [mk('footway', [_r0, (_r0 + foot_) / 2, foot_], [road_z(rt_(111.6, -17.6)), zA, zA], 1.6), mk('steps', [beside(t, mid_) for t in ts_], h_, SW), mk('footway', [beside(t, mid_) for t in np.linspace(tB, tC, 5)], [LZ] * 5, SW),
+         mk('steps', [beside(t, mid_) for t in np.linspace(tC, tD, 4)], np.linspace(LZ, SQ, 4), SW), mk('steps', [LX + (np.array([108.7, 22.6]) - LX) * f for f in np.linspace(0, 1, 6)], np.linspace(LZ, 27.0, 6), 4.8), lane2]
+segs += walk_; tw_ = np.arange(tA, rt_(116.5, 69.9), 1.05); zw_ = np.interp(tw_, np.r_[ts_, tC, tD, tE, tF], np.r_[h_, LZ, SQ, SQ, road_z(tF)])
+walkway = dict(wall=[[round(float(v), 2) for v in (*beside(t, WO - .1), road_z(t), z_)] for t, z_ in zip(tw_, zw_)], inner=[[round(float(v), 2) for v in (*beside(t, WO + SW), z_)] for t, z_ in zip(ts_, h_)], up=[*LX.round(2).tolist(), 108.7, 22.6], lz=LZ, sq=SQ)
+_wl = LineString([p[:2] for p in walkway['wall']]); _in = LineString([p[:2] for p in walkway['inner']])
 print('streets', len(segs), 'steepest', sorted([(round(float(np.max(np.abs(np.diff(s['z'])) / np.maximum(.4, np.hypot(*np.diff(s['pts'], axis=0).T)))), 2), s['cls'], s['name']) for s in segs if len(s['pts']) > 1 and inner.intersects(s['g'])], reverse=True)[:8])
 
 park = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g.geom_type == 'Polygon' and box(-60, -80, 40, 5).contains(g.centroid)]
@@ -157,7 +210,7 @@ open_streets = [s for s in segs if not s.get('el') and not s['bridge'] and not (
 # ---------- lanes run wall to wall: at every point, reach out to the houses on either side ----------
 _b = unary_union([g for g, p in load('building') if g.intersects(box(-200, -60, 130, 230))]); shapely.prepare(_b)
 _pk = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g.geom_type == 'Polygon' and g.contains(Point(-50, 76))][0]
-TZ = 16.02; terrace = _pk.intersection(box(-61.5, 40, -20, 120)).difference(_b.buffer(.05)); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)   # the raised square with the playground, above Via dei Dogi
+terrace = _pk.intersection(box(-61.5, 40, -20, 120)).difference(_b.buffer(.05)); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)   # the raised square with the playground, above Via dei Dogi
 _e = [s for s in open_streets if s['name'] == 'Piazzale Europa']; _d = [s for s in open_streets if s['name'] == 'Via dei Dogi']
 terrace = terrace.difference(unary_union([LineString(s['pts']).buffer(s['w'] / 2 + .4) for s in _d])); terrace = max(getattr(terrace, 'geoms', [terrace]), key=lambda g: g.area)
 _dl = unary_union([LineString(s['pts']) for s in _d]); _dq = np.array([p for s in _d for p in np.asarray(s['pts']) if 141 < p[1] < 160 and p[0] < -105]); _dq = _dq[np.argsort(_dq[:, 1])]
@@ -182,11 +235,29 @@ for s in open_streets:
         t = q[min(i + 1, len(q) - 1)] - q[max(i - 1, 0)]; t = t / (np.hypot(*t) + 1e-9)
         for k, n in enumerate(((-t[1], t[0]), (t[1], -t[0]))):
             if s in _e and terrace.contains(Point(q[i] + np.array(n) * 5)): continue   # the open side is the terrace itself
-            ray = LineString([q[i], q[i] + np.array(n) * far]).intersection(stop); W_[k][i] = max(hw * .8, Point(q[i]).distance(ray) + .12) if not ray.is_empty else 4.6 if wide else hw
+            ray = LineString([q[i], q[i] + np.array(n) * far]).intersection(stop) if not (s is dogi and 47 < q[i][1] < 72) else LineString([q[i], q[i] + np.array(n) * 9.5]).intersection(stop); W_[k][i] = max(hw * .8, Point(q[i]).distance(ray) + .12) if not ray.is_empty else 4.6 if wide else hw
     for k in (0, 1):   # no single-point spikes, and the strip closes to the plain lane at its ends
         w = W_[k]; m = np.minimum(np.minimum(np.r_[w[1:], w[-1]], np.r_[w[0], w[:-1]]) + 1.2, w); W_[k] = m
     s['wl'], s['wr'] = W_; Ln = q + np.array([[-t[1], t[0]] for t in np.gradient(q, axis=0) / np.hypot(*np.gradient(q, axis=0).T)[:, None]]) * W_[0][:, None]; Rn = q - np.array([[-t[1], t[0]] for t in np.gradient(q, axis=0) / np.hypot(*np.gradient(q, axis=0).T)[:, None]]) * W_[1][:, None]
     strips.append((s, unary_union([Polygon([Ln[i], Ln[i + 1], Rn[i + 1], Rn[i]]).buffer(.01).buffer(0) for i in range(len(q) - 1)])))
+# side lanes are mapped to the middle of the street they join: start them at its edge instead of laying them across it
+_main = unary_union([g for s, g in strips if s is dogi or (s['name'] == 'Piazzale Europa')]).buffer(-.25)
+for s in segs:
+    if s['cls'] not in ('steps', 'footway') or not s['g'].intersects(_main) or s['name'] in ('Via dei Dogi', 'Piazzale Europa'): continue
+    q = np.asarray(s['pts']); L = LineString(q); out_ = L.difference(_main); out_ = max(getattr(out_, 'geoms', [out_]), key=lambda g: g.length)
+    if out_.is_empty or out_.length < 1.5:
+        if L.length < 14: s['drop'] = 1
+        continue
+    if L.length - out_.length < .4: continue
+    c = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; a, b = sorted(L.project(Point(out_.coords[i])) for i in (0, -1)); t = np.r_[a, c[(c > a + .3) & (c < b - .3)], b]; h = np.interp(t, c, s['z'])
+    on = lambda v: float(np.interp(DG.project(L.interpolate(v)), [0, DG.length], [dogi['z'][0 if _s > 0 else -1], TZ])) if DG.distance(L.interpolate(v)) < 8 else None
+    for i, e in ((0, a), (-1, b)):   # the foot sits at street level; the climb is taken up over the next stretch
+        if (e > .4 if i == 0 else e < L.length - .4) and on(e) is not None: d_ = h[i] - on(e); h = h - d_ * np.clip(1 - np.abs(t - e) / 9, 0, 1)
+    print('trim', s['cls'], q[0].round(0), round(L.length, 1), '->', round(b - a, 1)); s['pts'] = np.array([L.interpolate(v).coords[0] for v in t]); s['z'] = h; s['g'] = LineString(s['pts'])
+    for k in ('wl', 'wr'):
+        if k in s: s[k] = np.interp(t, c, s[k])
+segs = [s for s in segs if 'drop' not in s]; open_streets = [s for s in open_streets if 'drop' not in s]; strips = [x for x in strips if 'drop' not in x[0]]
+strips = [(s, g if g.intersection(_main).area < 1 or s is dogi or s['name'] == 'Piazzale Europa' else g.difference(_main)) for s, g in strips]
 print('strips', len(strips), 'terrace', round(terrace.area))
 
 # ---------- terrain grids ----------
@@ -196,7 +267,7 @@ def seafloor(X, Y, st):
     sea = shapely.contains_xy(ocean, X, Y)
     return sea, distance_transform_edt(sea) * st, distance_transform_edt(~sea) * st
 ST = 2.0
-X, Y = grid(-330, -240, 330, 390, ST); H = dsm(X, Y, 3)
+X, Y = grid(-330, -240, 330, 390, ST); H = settle(X, Y, dsm(X, Y, 3))
 sea, ds, dl = seafloor(X, Y, ST)
 exact = shapely.distance(ocean.intersection(core.buffer(60)).boundary, shapely.points(X, Y)); nearc = exact < 24; ds = np.where(nearc & sea, exact, ds); dl = np.where(nearc & ~sea, exact, dl)
 rng = np.random.default_rng(4)
@@ -213,17 +284,17 @@ blds = unary_union([g for g, p in load('building') if g.intersects(core)]); shap
 lanes = unary_union([s['g'] for s in open_streets])
 clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
 # hillsides that photographs show as stepped lemon terraces: above the west side of town, round the Carmine, and under the eastern cliff
-TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(26, 60), (60, 50), (110, 70), (142, 110), (140, 212), (60, 214), (10, 170), (-10, 120)])]); shapely.prepare(TERRZ)
+TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(34, 62), (60, 50), (110, 70), (142, 110), (140, 212), (92, 214), (52, 130)])]); shapely.prepare(TERRZ)
 def TERR(X, Y): return shapely.contains_xy(TERRZ, X, Y)
-def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)) | ((X > 38) & (X < 141) & (Y > 103) & (Y < 212)), 178, np.where((X < -58) & (Y < 60), 128, 92))   # mapped orchards run right up the slope
+def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)), 178, np.where((X < -58) & (Y < 60), 128, np.where(X > 20, 58, 92)))   # mapped orchards run right up the slope
 def cliffs(H, X, Y, clear):
     # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
     gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
-    h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 46, 122
-    c = lo + (hi - lo) / (1 + np.exp(-(h - 82) / 4.2)); w = np.clip((clear - 12) / 18, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
+    h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 42, 126; mid = 66 + 14 * np.clip((-X - 60) / 40, 0, 1)   # the eastern face stands close behind the last houses
+    c = lo + (hi - lo) / (1 + np.exp(-(h - mid) / 3.4)); w = np.clip((clear - 7) / 11, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
     w = w * (1 - np.clip(gaussian_filter((TERR(X, Y) & (H < TTOP(X, Y))).astype(float), 3.5), 0, 1))
     return H + (c - H) * w * .92
-H = cliffs(H, X, Y, clear)
+H = cliffs(H, X, Y, np.where((X > -10) & (Y > 55), np.minimum(np.maximum(clear, 18 * (H > 76)), shapely.distance(_cl, shapely.points(X, Y))), clear))
 fix = np.full(H.shape, np.nan)
 allg = shapely.STRtree([LineString(s['pts']) for s in open_streets])
 pts = shapely.points(X, Y)
@@ -285,6 +356,13 @@ yard = Polygon([(81, 17), (107, 15), (107, 28.6), (82, 28.6)]); fix[shapely.cont
 # beach level carries on under the open arches to the foot of the steps that climb to the road
 _sq = np.asarray(seasteps['pts']); _sq = _sq if _sq[0, 0] < _sq[-1, 0] else _sq[::-1]; _sp = _sq[(_sq[:, 0] < 66.5)]
 under = Polygon([*[(a - .15, b - .15) for a, b in _sp], (65, -5.5), (60, -3), (43, -3.5), (41, 3), (46, 8.5), (50, 11)]).buffer(0); fix[shapely.contains_xy(under, X, Y)] = 2.9
+# ground beside and beneath the walkway: road level under it, a planted strip behind it
+_d = shapely.distance(_ln, PT); _t = shapely.line_locate_point(_ln, PT); _rz = np.array([road_z(t) for t in np.arange(0, _ln.length, 2.)]); _rz = np.interp(_t, np.arange(0, _ln.length, 2.), _rz); _west = shapely.contains_xy(Polygon([*[tuple(beside(t, 0)) for t in np.arange(tA, tF, 2)], (60, 81), (60, -10), (108, -14)]).buffer(0), X, Y)
+_zs = np.interp(_t, np.r_[ts_, tC, tD, tE, tF], np.r_[h_, LZ, SQ, SQ, road_z(tF)])
+m = _west & (_t > tA) & (_t < tF - 14) & (_d < WO + SW - 1.6); fix[m] = _rz[m] - .4
+m = _west & (_t > tA) & (_t < tB + 1) & (_d >= WO + SW - 1.6) & (_d < WO + SW + 9) & (X > 106.8) & ~shapely.contains_xy(yard, X, Y); fix[m] = _zs[m] - .35
+m = _west & (_t >= tC) & (_t < tF - 14) & (_d >= WO + SW - 1.6) & (_d < WO + 7.6); fix[m] = SQ - .3
+m = shapely.dwithin(PT, walk_[4]['g'], 3.4) & (X > 107.6) & (_d > WO + SW - 1.6); fix[m] = np.interp(X[m], [107.6, LX[0]], [26.6, LZ - .4]) - .3
 # relax the correction field: exact at fixed cells, decaying to 0 over ~22 m
 ny, nx = H.shape; idx = np.arange(ny * nx).reshape(ny, nx); fx = ~np.isnan(fix)
 k = (ST / 22) ** 2
@@ -404,6 +482,11 @@ def headland(T):
 hv, hf_, hl, T = headland(T)
 # the sailors' anchor stands on the outcrop between the quay and the spit; seat it on the rock surface as built
 _r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4]; _top = lambda x, y: max(_r[np.hypot(_r[:, 0] - x, _r[:, 1] - y) < .7][:, 2], default=-9); _p = max(_c, key=lambda p: min(p[2], _top(p[0] + 1.62 * math.cos(4), p[1] + 1.62 * math.sin(4)) + .35)); _q = _r[np.hypot(_r[:, 0] - _p[0], _r[:, 1] - _p[1]) < .8]
+# in town no ground may stand proud of a lane: every grid point close enough to lean over the paving is held below it
+m_ = np.full(T.shape, np.inf); _tb = box(-150, 24, 60, 215)
+for s, g in [*strips, *[(s, LineString(s['pts']).buffer(s['w'] / 2)) for s in open_streets if s['cls'] == 'steps' and _tb.intersects(s['g'])]]:
+    r_ = np.flatnonzero((shapely.distance(g, pts) < (2.95 if s['name'] in ('Via dei Dogi', 'Piazzale Europa') else 2.2)).ravel()); L = LineString(s['pts']); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; v = np.interp(np.maximum(0, shapely.line_locate_point(L, pts.ravel()[r_]) - (1.2 if s['cls'] == 'steps' else .6)), cum, s['z']); v = np.minimum(v, np.interp(shapely.line_locate_point(L, pts.ravel()[r_]) + (1.2 if s['cls'] == 'steps' else .6), cum, s['z'])); m_.ravel()[r_] = np.minimum(m_.ravel()[r_], v - .3)
+print('held below the lanes', int((T > m_).sum())); T = np.minimum(T, m_); TG = np.minimum(TG, m_ + .12)
 special_anchor = [round(float(v), 2) for v in (_p[0], _p[1], np.percentile(_q[_q[:, 2] > _p[2] - 1.2][:, 2], 60))]; print('anchor', special_anchor, 'top', _p[2])
 # ---------- the sports pitch by the Carmine sits on a walled platform ----------
 pit = Polygon([(-74.4, 193.3), (-63.9, 206.1), (-41.5, 187.8), (-52.0, 175.0)]); m = shapely.contains_xy(pit.buffer(1), X, Y); PITZ = round(float(np.median(TG[m])), 2); T[m] = np.minimum(T[m], PITZ - .3); TG[m] = np.minimum(TG[m], PITZ); m = ~m & (shapely.distance(pit, pts) < 5) & ~fx; T[m] = np.minimum(T[m], PITZ + .4); TG[m] = np.minimum(TG[m], PITZ + .4)
@@ -500,12 +583,13 @@ for g, p in load('building'):
                 if cell.area < 7: continue
                 cx = np.array(cell.exterior.coords); gz = (ground if incore else ground2)(cx[:, 0], cx[:, 1]); lo, hi = float(gz.min()), float(gz.max())
                 cc = cell.centroid
-                if town: fl = rnd.choice([2, 2, 3, 3, 3, 4]) if cell.area > 45 else rnd.choice([1, 2, 2, 3])
+                if town and lo > 15: fl = rnd.choice([2, 2, 2, 3, 3]) if cell.area > 45 else rnd.choice([1, 1, 2, 2])
+                elif town: fl = rnd.choice([2, 2, 3, 3, 3, 4]) if cell.area > 45 else rnd.choice([1, 2, 2, 3])
                 else: fl = rnd.choice([1, 2, 2, 3]) if cell.area < 260 else 3
                 if box(-45, -30, 62, 45).contains(cc) and cell.area > 40: fl = max(fl, 4 if rnd.random() < .5 else 3)
                 top = lo + 3.15 * fl if hi - lo < 3 else max(lo + 3.15 * fl, hi + 3.15 * rnd.choice([1, 1, 2]))
                 if not town: mid = float((ground if incore else ground2)(cc.x, cc.y)[0]); top = max(mid + 3.15 * min(fl, 2), lo + 3.6)
-                top = min(top, lo + 24) + rnd.uniform(-.3, .5)
+                top = min(top, lo + (16 if incore and lo > 15 else 24)) + rnd.uniform(-.3, .5)
                 # stay clear beneath: highway-side buildings rise above the road
                 rec = dict(z0=round(lo - 1.2, 2), g=round(lo, 2), top=round(top, 2), s=rnd.randrange(1 << 16), t=int(town), c=int(incore))
                 if big: rec['pal'] = 1; rec['top'] = round(max(hi + 5.4, lo + 15), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
@@ -536,6 +620,9 @@ for g, p in load('building'):
                 rec['r'] = rings(cell); out.append(rec)
                 if town: walls.append((cell, rec))
 special['beachway'] = dict(road=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(beachway['pts'], beachway['z'])])
+special['walkway'] = walkway
+for o in out:   # the long front beside the clock carries one cornice and attic
+    if any(Polygon(o['r'][0]).contains(Point(p)) for p in ((4.5, 20), (14, 21))): o['top'] = 19.1; o['pz'] = 1
 special['rampart'] = dict(arches=[[*map(lambda v: round(float(v), 2), DL.interpolate(t).coords[0]), r] for t, r in RAMP], quay=ring(quay.exterior), z=QZ)
 # long white building against the road wall at the car park (missing from the map, plain in every photograph)
 tc = np.linspace(on_deck(-38.2), on_deck(-23.6), 7); cp = Polygon([seaside(t, 3.45) for t in tc] + [seaside(t, 7.4) for t in tc[::-1]]).buffer(0)
@@ -547,7 +634,7 @@ _road = LineString([p for s in highway for p in np.asarray(s['pts']) if s['bridg
 for o in out:
     g = Polygon(o['r'][0]).buffer(0); c = g.representative_point()
     if o.get('old') and box(-5.5, -14, 42, 3).contains(c) and g.distance(_road) < 7 and g.centroid.y < 2.4: o['bel'] = 1; o['old'] = 2; o['top'] = 13.3; cells.append(g)
-    elif o.get('old') and Point(31, 9).distance(g.centroid) < 5: o['top'] = 19.0
+    elif o.get('old') and Point(31, 9).distance(g.centroid) < 5: o['top'] = 21.6
     elif o.get('old') == 2: o['old'] = 1; o['top'] = 17.4   # the house closing the west end
     if g.exterior.distance(LineString(backpath)) < 3 and c.x < -96 and c.y > 150: o['cream'] = 1   # smooth cream house with red-brown frames behind the playground
     if g.buffer(.5).contains(Point(-100, 142)): o['top'] = 33.0; o['cream'] = 2
@@ -588,6 +675,9 @@ for sq, zz, side in ((terrace, TZ, _d), (playsq, PLAYZ, _d)):   # squares: along
     for t in np.arange(1.5, e.length, 1.0):
         p = e.interpolate(t)
         if _dl.distance(p) < 5.2 and far_enough(p.x, p.y, zz + 4.1, 9.5): lamps.append([p.x, p.y, zz + 4.1, 0, 1, 1])
+lamps = [l for l in lamps if not (l[5] != 2 and LineString([(-13, 50), (-16, 57), (-21, 65)]).distance(Point(l[0], l[1])) < 4.5) and not (_wl.distance(Point(l[0], l[1])) < 6 and -16 < l[1] < 66 and l[2] > 20.9)]
+for t in (tB - 14, (tB + tC) / 2, tD + 9, tD + 24): p = beside(t, WO + .55); lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(float(np.interp(t, np.r_[ts_, tC, tD], np.r_[h_, LZ, SQ])) + 4.1, 2), 0, 1, 1])
+lamps = [l for l in lamps if not (l[5] == 3 and math.hypot(l[0] - 9.2, l[1] - 7.3) < 3)]   # the middle of the square is open
 ph = arch0(cum_deck)   # sconces on the arcade piers, facing the beach
 for k_ in range(-6, 12):
     t = ph + (k_ + .5) * 8.1; q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
@@ -636,9 +726,10 @@ groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load(
 # banks as mapped, carried on to the waterline as photographed; the first runs along the west side, the second along the east
 groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
+fount = [[19.1, 11.6]]   # set in front of the restaurant at the east end, as in street photographs
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
 UC = LR.project(Point(-41, -138)); _pp = playsq.buffer(-1).difference(LineString(backpath).buffer(3.2)); _pp = max(getattr(_pp, 'geoms', [_pp]), key=lambda g: g.area); special['squares'] = [dict(ring=ring(terrace.exterior), z=TZ), dict(ring=ring(playsq.exterior), z=PLAYZ, play=ring(_pp.exterior))]; special['belvedere'] = ring(belv.exterior); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
-special['tunnel'] = dict(p=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(tn['pts'], tn['z'])], lid=lid); special['carmine'] = dict(front=[[-86.5, 206.1], [-76.5, 217.5]], z=83.12); special['seasteps'] = [[round(float(v), 2) for v in (*a, b)] for a, b in zip(seasteps['pts'], seasteps['z'])]
+special['tunnel'] = dict(p=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(tn['pts'], tn['z'])], lid=lid); special['carmine'] = dict(front=[[-86.5, 206.1], [-76.5, 217.5]], z=round(float(settle(np.array([-81.5]), np.array([211.]), np.array([83.12]))[0]), 2)); special['seasteps'] = [[round(float(v), 2) for v in (*a, b)] for a, b in zip(seasteps['pts'], seasteps['z'])]
 for o in out:
     q_ = np.mean(np.array(o['r'][0]), axis=0)
     if 82 < q_[0] < 109 and 28 < q_[1] < 50: o['cream'] = 2   # the white convent buildings facing the Collegiata

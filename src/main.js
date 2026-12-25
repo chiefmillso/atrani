@@ -10,6 +10,8 @@ import { buildBuildings, instanceUnits, newUnits } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildDetails } from './details.js';
 import { buildTown } from './town.js';
+import { buildDogi, tintDogi } from './dogi.js';
+import { buildWalkway, buildAttic, buildVeliero } from './walkway.js';
 import { buildProps, vegetation, CLUSTER } from './props.js';
 import { makeMaterial, shared, buildLampField, K } from './materials.js';
 import { Sky, sunDirection, atmosphere } from './sky.js';
@@ -40,7 +42,7 @@ const W = await (await get('data/world.json')).json(); await progress(25); const
 
 // ---- static world ----
 const cfg = Q[quality], solid = makeMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }, { lamps: cfg.lamps }), ground = makeMaterial({}, { lamps: cfg.lamps });
-const vis = new Soup(), col = new Soup(); const inst = newUnits(); buildStreets(W, T, vis, col, inst); await progress(50); buildBuildings(W, T, vis, col, inst); await progress(62); buildLandmarks(W, T, vis, col, inst); buildProps(W, T, vis, col); buildDetails(W, T, vis, col, inst); buildTown(W, T, vis, col);
+const vis = new Soup(), col = new Soup(); const inst = newUnits(); tintDogi(W); buildStreets(W, T, vis, col, inst); await progress(50); buildBuildings(W, T, vis, col, inst); await progress(62); buildLandmarks(W, T, vis, col, inst); buildProps(W, T, vis, col); buildDetails(W, T, vis, col, inst); buildTown(W, T, vis, col); buildDogi(W, T, vis, col, inst); buildWalkway(W, vis, col); buildAttic(vis); buildVeliero(vis);
 const town = new THREE.Mesh(vis.geometry(), solid); town.castShadow = town.receiveShadow = true; scene.add(town);
 const [cx0, cy0, cx1, cy1] = T.bounds('core'), [mx0, my0, mx1, my1] = T.bounds('mid');
 const hole = new Uint8Array(bin, W.rock.hole.offset, W.rock.hole.n); const core = new THREE.Mesh(T.mesh('core', (a, b) => { const i = Math.round((a - cx0) / 2), j = Math.round((b - cy0) / 2), n = T.g.core.nx; return hole[j * n + i] && hole[j * n + i + 1] && hole[(j + 1) * n + i] && hole[(j + 1) * n + i + 1]; }, beachKind(W)), ground), rock = new THREE.Mesh(T.rock(W.rock, bin), ground), mid = new THREE.Mesh(T.mesh('mid', (a, b, c, d) => a >= cx0 + 1 && b >= cy0 + 1 && c <= cx1 - 1 && d <= cy1 - 1), ground), far = new THREE.Mesh(T.mesh('far', (a, b, c, d) => a >= mx0 + 5 && b >= my0 + 5 && c <= mx1 - 5 && d <= my1 - 5), ground);

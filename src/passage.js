@@ -1,0 +1,35 @@
+import { hex } from './util.js';
+import { K } from './materials.js';
+import { frame } from './details.js';
+// Doors, store rooms and two little shops along the vaulted passage under San Salvatore, from a street photograph.
+const GRN = hex('#1c4a38'), GRN2 = hex('#245a45'), DARK = hex('#15120f'), IRON = hex('#2a2b2a'), WHT = hex('#e9e4d8'), WOOD = hex('#4b3526'), GREY = hex('#6a675f'), STONE = hex('#8f8a80');
+const leafed = (F, h, w, c, grille, ajar) => { // double door with an iron grille over it
+  F.box(0, .02, -.1, h + .06, w + .22, .06, WHT, K.PLASTER); const g = grille ? h - .52 : h; F.rect(-w / 2, w / 2, 0, h, .055, DARK);
+  for (const s of [-1, 1]) { if (ajar && s < 0) { const a = [F.P(-w / 2, .06, 0), F.P(-w / 2 - .08, .5, 0)]; F.box(-w / 2 - .03, .3, .02, g - .04, .05, .52, c, K.WOOD); void a; continue; } F.box(s * w / 4, .075, .02, g - .03, w / 2 - .03, .05, c, K.WOOD); for (const [q0, q1] of [[.08, .44], [.5, .94]]) F.box(s * w / 4, .11, g * q0, g * q1, w / 2 - .2, .02, c.map((v) => v * 1.22), K.WOOD); }
+  F.box(w * .06, .13, g * .46, g * .5, .03, .03, hex('#a08a52')); if (grille) { F.box(0, .08, g - .03, g + .04, w, .07, c, K.WOOD); for (let i = 0; i <= 7; i++) F.box(-w / 2 + i * w / 7, .07, g + .04, h, .02, .02, IRON); for (const q of [.3, .65]) F.box(0, .07, g + (h - g) * q, g + (h - g) * q + .02, w, .02, IRON); } };
+const shop = (F, h, w, seed, name) => {
+  F.box(0, .02, -.1, h + .06, w + .24, .06, WHT, K.PLASTER); F.rect(-w / 2, w / 2, 0, h, .055, hex('#4a3520')); F.rect(-w / 2 + .08, w / 2 - .08, h * .3, h - .08, .06, [2.4, 1.55, .75]);
+  const G = ['#c2452f', '#e3b23c', '#2f7d8c', '#e9e2d0', '#6f8f3c', '#c97b9a', '#d98436']; for (let r = 0; r < 4; r++) { const y = h * .3 + r * .36; F.box(0, .1, y - .03, y, w - .16, .12, WOOD, K.WOOD); for (let i = 0; i < 9; i++) { const q = ((i * 7 + r * 5 + seed) % 6) / 6, a = -w / 2 + .17 + i * (w - .34) / 8; if (y + .3 < h) F.box(a, .12, y, y + .1 + q * .17, .09 + q * .05, .08, hex(G[(i * 3 + r + seed) % 7]).map((v) => v * 1.9)); } }
+  for (const s of [-1, 1]) F.box(s * (w / 2 + .03), .28, .02, h - .1, .05, .5, GRN, K.WOOD); // leaves folded back
+  F.box(0, .06, h + .1, h + .36, w + .1, .05, hex('#efe8d6')); F.text(name, 0, h + .155, .15, .09, hex('#7a3326'));
+  F.box(w / 2 + .42, .24, 0, .72, .5, .34, hex('#e4e0d5'), K.PLASTER); for (let i = 0; i < 8; i++) F.box(w / 2 + .24 + (i % 4) * .12, .16 + Math.floor(i / 4) * .15, .72, .84 + (i % 3) * .05, .09, .1, hex(G[(i + seed) % 7])); };
+const garage = (F, h, w) => { F.box(0, .02, -.05, h + .05, w + .14, .05, hex('#c9bfa9'), K.PLASTER); F.rect(-w / 2, w / 2, 0, h, .06, GRN2); for (let i = 1; i < 4; i++) F.box(-w / 2 + i * w / 4, .07, h * .62, h - .06, .04, .03, GRN); F.rect(-w / 2 + .06, w / 2 - .06, h * .62, h - .08, .065, hex('#4c2c20')); F.box(0, .07, h * .3, h * .3 + .02, w, .015, GRN); F.box(0, .16, h + .1, h + .2, w + .4, .34, hex('#a59c8b'), K.PLASTER); };
+
+/** `st`: centre line of the vault [x, y, floor]; `across`: unit vector to the right of someone walking in; `hw`: half width. */
+export function buildPassage(vis, st, across, hw, height, birecto) {
+  const cum = [0]; for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1])); const len = cum.at(-1);
+  const edge = (t, s) => { t = Math.min(len - .01, Math.max(0, t)); let i = 0; while (i < cum.length - 2 && cum[i + 1] < t) i++; const f = (t - cum[i]) / (cum[i + 1] - cum[i]), p = (k) => { const a = across(k), w = hw(k) * s; return [st[k][0] + a[0] * w, st[k][1] + a[1] * w, st[k][2]]; }, a = p(i), b = p(i + 1); return [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * f).concat(height(i) + (height(i + 1) - height(i)) * f); };
+  const list = [[1, .07, 'd', 1.2, GRN, 1], [1, .2, 'd', 1.05, WOOD, 1], [1, .34, 's', 1.45, 3, 'CERAMICHE'], [1, .49, 'd', 1.0, GREY, 0], [1, .63, 's', 1.4, 5, 'LIMONCELLO'], [1, .78, 'd', 1.05, GRN, 1], [1, .92, 'd', 1.1, WOOD, 0], [-1, .09, 'd', 1.25, GRN, 0, 1], [-1, .3, 'd', 1.0, WOOD, 1], [-1, .47, 's', 1.35, 1, 'ARTIGIANATO'], [-1, .66, 'd', 1.1, GRN, 1], [-1, .85, 'd', 1.15, GREY, 0]];
+  for (const [s, q, kind, w, c, o, ajar] of list) { const t = q * len, a = edge(t - w * .6, s), b = edge(t + w * .6, s), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z = Math.min(a[2], b[2]), h = Math.min(a[3], b[3]) - (kind === 's' ? .22 : .04), dx = b[0] - a[0], dy = b[1] - a[1], n = s > 0 ? [-dy, dx] : [dy, -dx];
+    const F0 = frame(vis, m, n), F = { ...F0, P: (u, d, y) => F0.P(u, d, y === undefined ? undefined : y + z), rect: (u, v, y0, y1, d, ...r) => F0.rect(u, v, y0 + z, y1 + z, d, ...r), box: (u, d, y0, y1, ...r) => F0.box(u, d, y0 + z, y1 + z, ...r), text: (x, u, y, ...r) => F0.text(x, u, y + z, ...r) };
+    if (kind === 's') shop(F, h, w, c, o); else leafed(F, h, w, c, o, ajar); }
+  // meter boxes, cables and drain gratings
+  for (const [s, q] of [[-1, .19], [1, .42], [-1, .57]]) { const a = edge(q * len - .3, s), b = edge(q * len + .3, s), n = s > 0 ? [a[1] - b[1], b[0] - a[0]] : [b[1] - a[1], a[0] - b[0]], F = frame(vis, a, n); F.box(0, .05, a[2] + 1.2, a[2] + 1.62, .34, .12, STONE); F.box(.1, .03, a[2] + 1.62, a[3], .03, .03, IRON); }
+  const { at, z, uc, d0 } = birecto, F = frame(vis, at(uc, .05), [at(0, 1)[0] - at(0, 0)[0], at(0, 1)[1] - at(0, 0)[1]]), gothic = (w, y0, y1) => { const o = [[-w, y0], [w, y0]]; for (let i = 0; i <= 8; i++) o.push([w * Math.cos(i / 8 * 1.5) ** .7, y0 + (y1 - y0) * (.45 + .55 * Math.sin(i / 8 * 1.5708))]); return [...o, ...o.slice(2, -1).reverse().map(([a, b]) => [-a, b])]; };
+  // Madonna in a pointed niche over the arch
+  F.shape(gothic(.4, 9.12, 10.2), .08, hex('#d8cbb0'), K.PLASTER, .08); F.shape(gothic(.27, 9.2, 10.06), .1, hex('#7fa3b8')); F.box(0, .14, 9.04, 9.13, .95, .22, hex('#d8cbb0'), K.PLASTER); { const p = F.P(0, .16); vis.lathe(p[0], p[1], [[.09, 9.2], [.1, 9.3], [.07, 9.55], [.085, 9.65], [.03, 9.73], [.05, 9.8], [0, 9.86]], 10, hex('#f0ede4'), K.PLASTER); }
+  // store doors in the white wall under the church steps
+  const side = (d, y = z) => { const F1 = frame(vis, at(d0, d), [at(-1, 0)[0] - at(0, 0)[0], at(-1, 0)[1] - at(0, 0)[1]]); return { ...F1, rect: (u, v, y0, y1, e, ...r) => F1.rect(u, v, y0 + y, y1 + y, e, ...r), box: (u, e, y0, y1, ...r) => F1.box(u, e, y0 + y, y1 + y, ...r), shape: (P, ...r) => F1.shape(P.map(([a, b]) => [a, b + y]), ...r) }; };
+  garage(side(3.1), 2.35, 1.7); { const A = side(1.35); A.box(0, .02, 1.75, 2.35, .42, .05, WHT, K.PLASTER); A.rect(-.15, .15, 1.8, 2.3, .06, hex('#59452f')); A.box(0, .14, 2.62, 2.72, .8, .3, hex('#b06a48'), K.PLASTER); }
+  { const A = side(5.6), o = [[-.48, 0], [.48, 0], [.48, 1.6]]; for (let i = 1; i < 8; i++) o.push([.48 * Math.cos(i / 8 * 3.1416), 1.6 + .32 * Math.sin(i / 8 * 3.1416)]); o.push([-.48, 1.6]); A.shape(o.map(([a, b]) => [a * 1.12, b * 1.03]), .04, hex('#cfc6b3'), K.PLASTER); A.shape(o, .06, GRN2); for (let i = 0; i < 5; i++) A.box(0, .07, 1.5 + i * .06, 1.525 + i * .06, .72, .02, IRON); A.box(-.1, .07, 1.12, 1.3, .24, .015, hex('#6b4a38')); }
+}
