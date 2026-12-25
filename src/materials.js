@@ -3,7 +3,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -76,18 +76,22 @@ if (kd==0) { // lime plaster: sun-bleached, rain-streaked, damp at the foot
   base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.52,.8,streak)*.5*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.16);
   base *= mix(.93,1.03,nC.g)*vec3(1.02,1.,.965); base *= mix(1.,.86,smoothstep(.5,.95,nB.r)*smoothstep(.4,.8,nA.g)); sBump = nC.r*.006+nB.g*.012;
   if (abs(wn.y)<.5) { float ru = texture2D(uNoise, vec2(uv.x*.55, uv.y*.016+.3)).g, wear = smoothstep(.35,.7,texture2D(uNoise, WP.xz*.013+.17).r); // run-off stains, and flakes of old render showing the coat beneath
-    base *= mix(1., .7, smoothstep(.56,.8,ru)*smoothstep(.35,.7,nA.b)*(.45+.55*wear)); float fl = smoothstep(.645,.70, nB.r*.55+nA.g*.3+nC.b*.2+wear*.06); base = mix(base, mix(vec3(.46,.40,.32),vec3(.68,.61,.50),nC.r), fl*.42*mix(.4,1.,wear)); sBump -= fl*.006;
+    base *= mix(1., .7, smoothstep(.56,.8,ru)*smoothstep(.35,.7,nA.b)*(.45+.55*wear)); float fl = smoothstep(.645,.70, nB.r*.55+nA.g*.3+nC.b*.2+wear*.06); base = mix(base, mix(vec3(.46,.40,.32),vec3(.68,.61,.50),nC.r), fl*.42*mix(.4,1.,wear)); sBump -= fl*.0015;
     float old = mix(.3,1.,smoothstep(.38,.62,texture2D(uNoise,WP.xz*.0062+.41).b)); // some houses are freshly limed, others long neglected
     base = mix(base, base*vec3(1.,.885,.68), smoothstep(.42,.72,nA.g*.65+nB.b*.35)*.5); // ochre from the iron in the lime
     vec2 gq = (vec2(WP.x+wn.x*1.4,-(WP.z+wn.z*1.4))-uGndBox.xy)/uGndBox.zw; float foot = WP.y-texture2D(uGnd,gq).r-.25;
     float d1 = texture2D(uNoise,vec2(uv.x*.31+wn.x,.37)).b, d2 = texture2D(uNoise,vec2(uv.x*1.7,.71)).g, len = .22+3.4*pow(d1*.6+d2*.4,2.6); // rain carries dirt down from the coping
     float gr = smoothstep(len,len*.1,vTop)*mix(.45,1.,nC.r)*mix(.55,1.,nB.g); base *= mix(vec3(1.), vec3(.46,.415,.35), gr*.8*old);
     float fh = .3+1.5*nB.r*nB.r*2., dp = smoothstep(fh,fh*.35,foot)*step(-2.5,foot); base *= mix(vec3(1.), vec3(.74,.67,.56), dp*.85);
-    float cr = smoothstep(.60,.66, nB.g*.55+nC.r*.25+nA.b*.2+.17*smoothstep(1.1,.1,abs(foot))+.05*smoothstep(1.2,.0,vTop)-.05*(1.-old)); base = mix(base, mix(vec3(.33,.27,.21),vec3(.56,.47,.36),nC.g), cr*.6); sBump -= cr*.018; }
+    float zone = texture2D(uNoise,vec2(uv.x*.043+wn.x*.37,uv.y*.061+WP.y*.007+.13)).g; float cr = smoothstep(.60,.70, tri(WP.yzx,wn.yzx,.093).b*.52+nB.g*.2+nC.r*.10+nA.b*.18+(zone-.56)*.42+.17*smoothstep(1.1,.1,abs(foot))+.05*smoothstep(1.2,.0,vTop)-.05*(1.-old)); base = mix(base, mix(vec3(.33,.27,.21),vec3(.56,.47,.36),nC.g), cr*.6); sBump -= cr*.006; }
 } else if (kd==1) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.62,.3), .03, id); base *= mix(.55,1.,b)*mix(.72,1.18,id)*mix(.8,1.15,nB.r); sBump = b*.02+nC.r*.012; }
 else if (kd==2) { base *= mix(.72,1.08,nB.r)*mix(.82,1.08,nA.g); base = mix(base, vec3(.30,.29,.25), smoothstep(.58,.9,nB.g)*.5); sBump = nC.r*.01; }
 else if (kd==3) { vec2 uv = WP.xz; float r = sin(uv.x*22.)*.5+.5, s = fract(uv.y*2.8); base *= mix(.55,1.1,r)*mix(.75,1.05,s)*mix(.65,1.2,h21(floor(vec2(uv.x*3.5,uv.y*2.8)))); sBump = r*.03; }
-else if (kd==4||kd==10) { vec2 uv = WP.xz; float b = kd==4 ? brick(uv, vec2(.55,.36), .025, id) : brick(uv, vec2(.9,.6), .02, id); base *= mix(.5,1.,b)*mix(.78,1.12,id)*mix(.75,1.12,nB.r); sBump = b*.012+nC.r*.004; sRough = mix(.85,.5,b*nB.g); if(kd==10) { if (wn.y<.5) base = mix(vec3(.60,.575,.53), vec3(.20,.18,.15), smoothstep(.42,.72,nC.r*.5+nB.g*.5)*.85)*mix(.7,1.05,nB.r); else base *= mix(.75,1.1,nC.g)*.85; } }
+else if (kd==10||kd==20) { // stepped lanes: limewashed risers and edges, scuffed underfoot; irregular setts bedded in pale mortar
+  float sc = smoothstep(.44,.74,nC.r*.45+nB.g*.4+nB.r*.15);
+  if (wn.y<.5||kd==20) { base *= mix(.88,1.04,nB.r); base = mix(base, vec3(.46,.43,.38), sc*(kd==20?.7:.4)); base = mix(base, vec3(.30,.275,.235), smoothstep(.62,.8,nC.g*.6+nB.b*.4)*.35); sBump = nC.r*.006; }
+  else { float cb = cobble(WP.xz*vec2(5.6,6.6)+nB.rg*.5, id); base *= mix(.72,1.22,id)*mix(.78,1.12,nC.r); base = mix(mix(vec3(.50,.47,.41),vec3(.34,.32,.28),nB.g), base, smoothstep(.12,.5,cb)); base *= mix(1.,.78,smoothstep(.5,.8,nB.r)); sBump = smoothstep(.05,.5,cb)*.014+nC.g*.004; sRough = mix(.92,.6,cb*nB.g); } }
+else if (kd==4) { vec2 uv = WP.xz; float b = kd==4 ? brick(uv, vec2(.55,.36), .025, id) : brick(uv, vec2(.9,.6), .02, id); base *= mix(.5,1.,b)*mix(.78,1.12,id)*mix(.75,1.12,nB.r); sBump = b*.012+nC.r*.004; sRough = mix(.85,.5,b*nB.g); }
 else if (kd==5) { base *= mix(.8,1.15,nB.r)*mix(.85,1.15,nC.g); sBump = nC.g*.006; sRough=.85; }
 else if (kd==6) {
   float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = mix(texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r, tri(WP*vec3(1.,.16,1.),wn,.05).g, smoothstep(.25,.6,sl));

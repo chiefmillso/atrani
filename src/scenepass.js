@@ -11,7 +11,7 @@ export class ScenePass extends Pass {
       #ifdef AO
         float d=texture2D(tD,v).r; if(d<.99999){ vec3 P=vp(v); vec2 e=1./uR; vec3 a=vp(v+vec2(e.x,0.))-P,b=P-vp(v-vec2(e.x,0.)),f=vp(v+vec2(0.,e.y))-P,g=P-vp(v-vec2(0.,e.y)); vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(f.z)<abs(g.z)?f:g));
           float r=min(.9*uP[1][1]*.5/-P.z,.16), n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), o=0.; for(int i=0;i<14;i++){ float t=(float(i)+n)/14.,an=float(i)*2.39996+n*6.283; vec2 s=v+vec2(cos(an)*uR.y/uR.x,sin(an))*r*t; vec3 D=vp(s)-P; float l=dot(D,D); o+=max(0.,dot(N,D)-.02-.0012*-P.z)/(l+.03)*smoothstep(1.9,.5,sqrt(l)); }
-          float k=clamp(1.-o*.115,.25,1.); c.rgb*=mix(k,1.,smoothstep(90.,320.,-P.z)); }
+          float k=clamp(1.-o*.088,.36,1.); c.rgb*=mix(k,1.,smoothstep(90.,320.,-P.z)); }
       #endif
         c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.42)); c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; gl_FragColor=c; }` }));
   }
