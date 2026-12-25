@@ -304,9 +304,9 @@ def cliffs(H, X, Y, clear):
     # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
     gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
     h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 42, 126; mid = 66 + 14 * np.clip((-X - 60) / 40, 0, 1)   # the eastern face stands close behind the last houses
-    c = lo + (hi - lo) / (1 + np.exp(-(h - mid) / 3.4)); w = np.clip((clear - 7) / 11, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
+    c = lo + (hi - lo) / (1 + np.exp(-(h - mid) / 2.1)); w = np.clip((clear - 7) / 11, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
     w = w * (1 - np.clip(gaussian_filter((TERR(X, Y) & (H < TTOP(X, Y))).astype(float), 3.5), 0, 1))
-    r = H + (c - H) * w * .92
+    r = H + (c - H) * w * .97
     from scipy.ndimage import grey_opening
     o = gaussian_filter(grey_opening(r, size=(9, 9)), 1); return np.where((r - o > 3.5) & (H > 40) & (clear > 6), o + 3.5 * np.tanh((r - o) / 7), r)   # no needles along the crest
 H = cliffs(H, X, Y, np.where((X > -10) & (Y > 55), np.minimum(np.maximum(clear, 18 * (H > 76)), shapely.distance(_cl, shapely.points(X, Y))), clear))
@@ -459,10 +459,11 @@ def voxel_cliffs(T, X, Y, clear, soft):
             z3 = az[:, None, None] * np.ones_like(xx)[None]; x3 = np.broadcast_to(xx, z3.shape); y3 = np.broadcast_to(yy, z3.shape)
             d = (h[None] - z3) / np.sqrt(1 + s2 ** 2)[None]; near_ = np.abs(d) < 7
             q = np.zeros(d.shape); a, b, c = x3[near_], y3[near_], z3[near_]
-            blocky = n3(0, a, b, c, 9, 15) * 1.25 + (.5 - np.abs(n3(1, a, b, c, 5.5, 9))) * .95 + n3(2, a, b, c, 2.4, 2.8) * .32
+            blocky = n3(0, a, b, c, 9, 24) * 1.1 + (.5 - np.abs(n3(1, a, b, c, 5.5, 9))) * .5 + n3(2, a, b, c, 2.4, 2.8) * .32
+            wa, wb = n3(1, a, b, c, 15, 26) * 1.5, n3(2, a, b, c, 15, 26) * 1.5; flute = (.62 - np.abs(n3(0, a + wa, b + wb, c, 6.2, 85))) * 2.3 + (.62 - np.abs(n3(2, a + wb, b + wa, c, 2.9, 40))) * .8   # rain has cut the face into tall ribs and gullies
             bed = np.sin(c / 2.6 + n3(1, a, b, c, 22, 22) * 1.6); u1, u2 = n3(1, a, b, c, 7, 7) * 1.7, n3(2, a, b, c, 6, 6) * 1.7; dip = c + (a * .5 - b * .8) * .16
             o1, j1 = block(B1, a + u1, b + u2, dip + u1); o2, j2 = block(B2, a + u2 * .6, b + u1 * .6, dip + u2 * .5)
-            q[near_] = blocky * .75 + np.sign(bed) * np.abs(bed) ** .4 * .3 + o1 * 1.9 - j1 * 1.5 + o2 * .95 - j2 * .55 - np.clip(n3(0, a, b, c, 17, 13) - 1.35, 0, 1.5) * 3.2   # the last term hollows out caves
+            q[near_] = blocky * .75 + np.sign(bed) * np.abs(bed) ** .4 * .3 + flute + o1 * 1.15 - j1 * .8 + o2 * .5 - j2 * .4 - np.clip(n3(0, a, b, c, 15, 12) - 1.2, 0, 1.4) * 4.6   # the last term hollows out caves
             d = d + q * ww[None]
             if d.min() >= 0 or d.max() <= 0: continue
             v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] + cx, v[:, 1] + cy, v[:, 0] + z0]); g = v[f].mean(1)
@@ -787,7 +788,15 @@ for o in out:
     q_ = np.mean(np.array(o['r'][0]), axis=0)
     if 82 < q_[0] < 109 and 28 < q_[1] < 50: o['cream'] = 2   # the white convent buildings facing the Collegiata
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
-print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
+_g = np.hypot(*np.gradient(gaussian_filter(T, 1), ST)); _cm = (_g > 1.25) & (T > 34); _cm = binary_dilation(_cm & (gaussian_filter(_cm.astype(float), 2) > .35), iterations=1); _cd = distance_transform_edt(~_cm) * ST; wood = []; _wr = random.Random(11); streets_near = shapely.distance(unary_union([LineString(s['pts']) for s in open_streets]), pts) < 11
+for j in range(4, T.shape[0] - 4, 2):   # woodland crowds the foot, the shelves and the crest of every cliff
+    for i in range(4, T.shape[1] - 4, 2):
+        a, b_ = X[j, i] + _wr.uniform(-1.9, 1.9), Y[j, i] + _wr.uniform(-1.9, 1.9); q_ = _cd[j, i]
+        if T[j, i] < 24 or _g[j, i] > 1.5 or clear[j, i] < 5 or streets_near[j, i] or hole[min(j, hole.shape[0] - 1), min(i, hole.shape[1] - 1)] or _wr.random() > (.85 if q_ < 13 else .34 if q_ < 40 else .10): continue
+        p_ = Point(a, b_)
+        if occupied.contains(p_) or tz.distance(p_) < 1.5: continue
+        wood.append([round(float(a), 1), round(float(b_), 1), round((.55 + _wr.random() * .75) * (1 if q_ < 13 else .8), 2)])
+print('wood', len(wood)); print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 # a flight that meets the side of a path stays level until it is clear of that path's edge
 for (x_, y_), lv_ in [((-40.5, 93.6), {1: -.26, 2: -2.15}), ((80.7, 30.7), {1: -.02, 2: -2.65}), ((-55.2, 104.9), {1: -1.6})]:
@@ -808,6 +817,6 @@ def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridg
     return o
 sr += heap(spit, 4.6, 2.3, .75, 1.25, 1.45) + heap(LineString([(80.5, -43.4), (86, -43.6), (95, -42.4), (104.4, -39.6), (112.3, -28.3), (120, -16.5), (126, -7.5), (125.6, -1)]), 1.9, 1.9, .65, 1.2, 1.4)
 lamps = [l for l in lamps if not cp.buffer(.6).contains(Point(l[0], l[1])) or l[2] > 12]
-W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge if HEADL.distance(Point(l[0], l[1])) > 9.8], buildings=out, special=special, streets=S, lamps=lamps, terraces=dict(h=TH, beds=[b for _, b in beds]), lemons=lemons, bush=bush, broadleaf=trees, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
+W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge if HEADL.distance(Point(l[0], l[1])) > 9.8], buildings=out, special=special, streets=S, lamps=lamps, terraces=dict(h=TH, beds=[b for _, b in beds]), lemons=lemons, bush=bush, wood=wood, broadleaf=trees, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); import gzip; open(f'{A.out}/terrain.dat', 'wb').write(gzip.compress(bio, 9, mtime=0))  # gzip; the app inflates it itself
