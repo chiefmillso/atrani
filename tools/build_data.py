@@ -199,6 +199,19 @@ on = fr & (dd < 3.4) & (X > -38); fix[on] = np.where(X[on] < 64, 2.9, 3.4)
 m = fr & front & (dd >= 3.4) & (X > -38) & (Y < 26); fix[m] = np.where(X[m] < 64, 2.8, np.maximum(1.2, 4.6 - dd[m] * .3))
 m = np.isnan(fix) & (shapely.distance(coll.buffer(-2.3), PT) > .1) & (shapely.distance(coll, PT) < 9) & (Y < 9) & ~front & (dd >= 3.4); fix[m] = np.interp(DL.project(PT[m]), cum, dz) - .1
 shore = (~sea) & (dl <= ST * 1.01) & np.isnan(fix); fix[shore] = .1 + dl[shore] * .3
+# ---------- headland below the Collegiata, laid out from photographs ----------
+# Three large arches (dark opening at the bend, one round a rock pillar, one on the seaward corner), and a flat concrete quay along the foot of the wall.
+def on_deck(x): i = next(i for i in range(len(deck) - 1) if deck[i, 0] <= x < deck[i + 1, 0] and deck[i, 1] < 9); return cum[i] + (cum[i + 1] - cum[i]) * (x - deck[i, 0]) / (deck[i + 1, 0] - deck[i, 0])
+def seaside(t, off):
+    a, b = (np.array(DL.interpolate(v).coords[0]) for v in (t - .5, t + .5)); d = (b - a) / np.hypot(*(b - a)); n = np.array([d[1], -d[0]]); return (a + b) / 2 + n * off
+RAMP = [(on_deck(64.5), 4.0), (on_deck(89.5), 4.4), (on_deck(107.5), 3.7)]; QZ = 2.9
+quay_out = [(56.5, -13.2), (57.5, -15.4), (60.8, -15.9), (63.5, -20), (68, -25), (72.5, -29.5), (76.5, -33.5), (80, -38.5), (85, -40.6), (94, -39.4), (102.5, -37), (109.5, -27.5), (117.5, -16.5), (123.6, -7), (123.2, 1)]
+quay = Polygon(quay_out + [tuple(seaside(t, -.6)) for t in np.arange(on_deck(121.4), on_deck(61.5), -1.5)]).buffer(0); quay = max(getattr(quay, 'geoms', [quay]), key=lambda g: g.area)
+spit = LineString([(80, -44.5), (74, -52), (66, -61.5)])
+beach = unary_union([beach, Polygon([(52, -39), (68, -22), (74, -29), (81, -38), (81, -44), (75, -50), (66, -47), (60, -41)]).difference(ocean.buffer(.1))]).buffer(0)
+beaches = [b.union(beach.intersection(box(50, -52, 84, -20))).buffer(.05) if b.intersects(box(50, -45, 72, -25)) else b for b in beaches]; beaches = [max(getattr(b, 'geoms', [b]), key=lambda g: g.area) for b in beaches]
+m = (X > 61) & (Y < 8) & (dd < 34) & shapely.contains_xy(seaward, X, Y) & ~sea; fix[m] = np.minimum(2.2, .05 + dl[m] * .11)
+m = shapely.contains_xy(quay.buffer(1.2), X, Y); fix[m & ~sea] = 1.9; print('quay', round(quay.area), 'm2')
 # relax the correction field: exact at fixed cells, decaying to 0 over ~22 m
 ny, nx = H.shape; idx = np.arange(ny * nx).reshape(ny, nx); fx = ~np.isnan(fix)
 k = (ST / 22) ** 2
@@ -264,33 +277,28 @@ def headland(T):
     t0 = map_coordinates(T, [(yy + 240) / ST, (xx + 330) / ST], order=1); dk = shapely.distance(DL, P2); st_ = DL.project(P2)
     off = np.where(shapely.contains_xy(seaward, xx, yy), dk, -dk)   # + seaward
     coast = shapely.distance(ocean.intersection(core).boundary, P2) * np.where(shapely.contains_xy(ocean, xx, yy), -1, 1); road = np.interp(st_, cum, dz); dc = shapely.distance(coll, P2); cl = np.minimum(shapely.distance(blds.difference(coll.buffer(1)), P2), shapely.distance(lanes.difference(bridge_line.buffer(.5)), P2))
-    sand = shapely.contains_xy(beach.buffer(1.5), xx, yy)
-    n2 = fbm(xx, yy, 9, 4); foot = (off > 3) & (off < 24) & (coast > -4) & ~sand & (xx > 62) & (yy < 30)
-    west = (off < -3.6) & (xx < 79) & (yy > -14) & (yy < 22) & (dc < 10) & (cl > .9) & ~shapely.contains_xy(coll, xx, yy)
-    hf = np.clip(coast * .55 + .6, -3, 2.2) + 4.2 * np.exp(-np.maximum(0, off - 3.3) / 4.5) + n2 * 1.1 * np.clip(coast / 3 + .8, 0, 1)
-    hw = road + .1 + 7.5 * np.clip(1 - dc / 8.5, 0, 1) ** .8 * np.clip((-off - 3.6) / 4, 0, 1) * np.clip(cl / 3, 0, 1) + n2 * .5 * np.clip((-off - 4) / 3, 0, 1)
-    H2 = np.where(foot, hf, np.where(west, np.maximum(hw, t0 + .1), t0 - .8)); H2 = gaussian_filter(H2, .8); gy, gx = np.gradient(H2, h_); s2 = np.minimum(np.hypot(gx, gy), 3)
+    tA, tB, tC = (r[0] for r in RAMP); pA, pA2, pB = seaside(tA + 7.6, 5.2), seaside(tA + 12.5, 5.4), seaside(tB - .9, .9)
+    ROCKS = [(*pA, 1.2, 4.9, 3.4, 7.2, -.75), (*pA2, 1, 3.8, 2.4, 3.8, -.6), (*pB, 2.5, 3.6, 3.6, 10.2, -.05), (77.6, -42.3, .6, 6.8, 4.2, 5.8, .35), (72.5, -46.5, 0, 2.6, 2.0, 1.9, .5), (124, 1.5, 1.5, 3.4, 7.5, 6.5, .1)]
+    act = np.zeros(xx.shape, bool); H2 = t0 - .9; s2 = np.zeros(xx.shape)
     Z = az[:, None, None] * np.ones_like(xx)[None]; X3 = np.broadcast_to(xx, Z.shape); Y3 = np.broadcast_to(yy, Z.shape)
     vol = [gaussian_filter(rng.standard_normal((64, 64, 64)), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]; n3 = lambda k, sc, sz: map_coordinates(vol[k], [(Z / sz) % 64, (Y3 / sc) % 64, (X3 / sc) % 64], order=1, mode='grid-wrap')
-    rough = n3(0, 4, 5.5) * .55 + (.5 - np.abs(n3(1, 2.6, 3.6))) * .6 + n3(2, 1.2, 1.4) * .16; act = (foot | west)
-    d = (H2[None] - Z) / np.sqrt(1 + s2 ** 2)[None] + rough * gaussian_filter(act.astype(float), 2)[None]
-    SP, OP = 8.1, 6.5; phase = arch0(cum); open_ = np.zeros(xx.shape, bool); sof = np.full(xx.shape, -99.); arches = 0
-    for k_ in range(-20, 30, 2):
-        t = phase + k_ * SP
-        if not 4 < t < cum[-1] - 4: continue
-        c = np.array(DL.interpolate(t).coords[0])
-        if not (c[0] > 63 and c[1] < 20): continue
-        arches += 1; al = st_ - t; big = [1.05, .75, .9][arches % 3]; m = np.abs(al) < OP / 2 - .08; open_ |= m
-        sof = np.where(m, np.interp(t, cum, dz) - 1.35 - OP / 2 + np.sqrt(np.maximum(0, (OP / 2) ** 2 - al ** 2)), sof)
-        blob = 3 * (1 - np.sqrt(((al - .7 * math.sin(k_)) / 4.1)[None] ** 2 + ((off - 1.6) / 3.6)[None] ** 2 + ((Z - 1.5) / (9.2 * big)) ** 2)); d = np.maximum(d, blob + rough * .9)
-    wall = np.abs(off) < 3.42; d = np.where(wall[None] & ~open_[None], -1, d); d = np.where(wall[None] & open_[None] & ((Z > sof[None]) | (off < .8)[None]), -1, d); d = np.where((off <= -3.42)[None] & ~west[None] & ~shapely.contains_xy(coll, xx, yy)[None], np.minimum(d, (t0[None] - .6 - Z)), d)
-    v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] * h_ + ax[0], v[:, 1] * h_ + ay[0], v[:, 0] * h_ + az[0]]); g = v[f].mean(1); near_ = binary_dilation(act | (open_ & (off > -1) & (off < 8)), iterations=3); f = f[near_[np.round((g[:, 1] - ay[0]) / h_).astype(int), np.round((g[:, 0] - ax[0]) / h_).astype(int)]]
+    rough = n3(0, 1.3, 2.2) * .5 + (.6 - np.abs(n3(1, .8, 1.7))) * .7 + n3(2, .5, .6) * .2; rg = np.random.default_rng(21)
+    d = H2[None] - Z
+    for x, y, z, rx, ry, rz, an in ROCKS:
+        u, w = (xx - x) * math.cos(an) + (yy - y) * math.sin(an), -(xx - x) * math.sin(an) + (yy - y) * math.cos(an); q = np.sqrt((u / rx)[None] ** 2 + (w / ry)[None] ** 2 + ((Z - z) / rz) ** 2) * .84
+        for _ in range(16):   # fracture planes give the block flat, angular faces
+            n = rg.normal(size=3); n[2] = abs(n[2]) * .8; n /= np.linalg.norm(n); q = np.maximum(q, ((u / rx)[None] * n[0] + (w / ry)[None] * n[1] + (Z - z) / rz * n[2]) / rg.uniform(.62, .98))
+        d = np.maximum(d, 1.15 * min(rx, ry) * (1 - q) + .25 + rough * .62); act |= np.hypot(u / (rx * 1.35), w / (ry * 1.35)) < 1
+    d = np.where(act[None], d, H2[None] - Z)
+    open_ = np.zeros(xx.shape, bool); sof = np.full(xx.shape, -99.); arches = 0
+    for t, r in RAMP:
+        arches += 1; al = st_ - t; m = np.abs(al) < r - .08; open_ |= m; sof = np.where(m, np.interp(t, cum, dz) - 1.35 - r + np.sqrt(np.maximum(0, r * r - al ** 2)), sof)
+    wall = np.abs(off) < 3.42; d = np.where(wall[None] & ~open_[None], -1, d); d = np.where(wall[None] & open_[None] & ((Z > sof[None]) | (off < -1)[None]), -1, d); d = np.where((off <= -3.42)[None] & ~shapely.contains_xy(coll, xx, yy)[None], np.minimum(d, (t0[None] - .6 - Z)), d)
+    v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] * h_ + ax[0], v[:, 1] * h_ + ay[0], v[:, 0] * h_ + az[0]]); g = v[f].mean(1); near_ = act; f = f[near_[np.round((g[:, 1] - ay[0]) / h_).astype(int), np.round((g[:, 0] - ax[0]) / h_).astype(int)]]
     used, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); v = v[used]; nn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); flip = nn[:, 2].sum() < 0
     if flip: f = f[:, ::-1]; nn = -nn
-    nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = v[f].mean(1); sel = (nn[:, 2] > .7) & (cen[:, 2] > 13) & (rng.random(len(f)) < .05)
-    core_ = binary_erosion(act, iterations=3); T2_ = T.copy(); ii, jj = np.where((X > 59) & (X < 129) & (Y > -49) & (Y < 33))
-    for r, c in zip(ii, jj):
-        if core_[int(round((Y[r, c] + 50) / h_)), int(round((X[r, c] - 58) / h_))] and T[r, c] > 0: T2_[r, c] = max(.05, T[r, c] - 1.2)
+    nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = v[f].mean(1); sel = (nn[:, 2] > .75) & (cen[:, 2] > 5) & (np.hypot(cen[:, 0] - pA[0], cen[:, 1] - pA[1]) < 4) & (rng.random(len(f)) < .03)
+    T2_ = T
     print('headland', len(v), len(f), 'arches', arches, 'plants', sel.sum()); return np.round(v / .02).astype(int), f, cen[sel], T2_
 hv, hf_, hl, T = headland(T)
 rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, clear, (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
@@ -387,6 +395,7 @@ for g, p in load('building'):
                 rec['r'] = rings(cell); out.append(rec)
                 if town: walls.append((cell, rec))
 special['beachway'] = dict(road=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(beachway['pts'], beachway['z'])])
+special['rampart'] = dict(arches=[[*map(lambda v: round(float(v), 2), DL.interpolate(t).coords[0]), r] for t, r in RAMP], quay=ring(quay.exterior), z=QZ)
 print('building cells', len(out), 'with passages', sum('zc' in o for o in out), 'special', list(special))
 
 # ---------- lamps ----------
@@ -420,6 +429,7 @@ for k_ in range(-6, 12):
     t = ph + (k_ + .5) * 8.1; q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
     if -45 < q.x < 62: e = np.array([q.x, q.y]) + o * 3.62; lamps.append([*e, max(3.0, float(ground(*e)[0])) + 4.2, *o, 4])
 for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
+for x, y in [(67.2, -23.2), (75.2, -31.2), (112.5, -21.5)]: lamps.append([x, y, QZ + 4.1, 0, 1, 1])   # along the quay
 bl = LineString(beachway['pts']); lamps = [l for l in lamps if not (l[5] == 2 and bl.distance(Point(l[:2])) < 2)]   # the passage is lit by uplights at the foot of its walls
 for t in (1.6, 4.4, 7.2):
     q, q1 = bl.interpolate(t), bl.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]) / .3; zz = float(np.interp(q.y, *zip(*sorted((float(a[1]), float(b)) for a, b in zip(beachway['pts'], beachway['z'])))))
@@ -455,7 +465,14 @@ print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
           cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {})) for s in segs]
-cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and rnd.random() < .75]
+cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and q.y > -4 and rnd.random() < .75]
+def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridge
+    o = []
+    for t in np.arange(0, line.length, gap):
+        q, q1 = line.interpolate(t), line.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]); d = d / (np.hypot(*d) or 1); taper = 1 if line is not spit else min(1, .45 + (line.length - t) / 9)
+        for u in np.arange(-w, w + .01, gap): f = max(0, 1 - (u / (w + .6)) ** 2) * h * taper; o.append([round(q.x - d[1] * u * taper + rnd.uniform(-.45, .45), 1), round(q.y + d[0] * u * taper + rnd.uniform(-.45, .45), 1), round(rnd.uniform(lo, hi), 2), round(f - .5 + rnd.uniform(-.25, .25), 2)])
+    return o
+sr += heap(spit, 4.6, 2.3, .75, 1.25, 1.45) + heap(LineString([(80.5, -43.4), (86, -43.6), (95, -42.4), (104.4, -39.6), (112.3, -28.3), (120, -16.5), (126, -7.5), (125.6, -1)]), 1.9, 1.9, .65, 1.2, 1.4)
 W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); import gzip; open(f'{A.out}/terrain.dat', 'wb').write(gzip.compress(bio, 9, mtime=0))  # gzip; the app inflates it itself
