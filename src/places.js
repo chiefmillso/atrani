@@ -10,7 +10,7 @@ export const PLACES = [
   { id: 'carmine', name: 'The Carmine', mode: 'walk', at: [-80.3, 199.4, 59.5], look: [-81, 213, 68] },
   { id: 'dogi', name: 'Via dei Dogi', mode: 'walk', at: [-12, 52], look: [-40, 78, 18] },
   { id: 'road', name: 'The sea road', mode: 'walk', at: [44, -5.5, 14], look: [95, 0, 32] },
-  { id: 'view', name: 'Classic view', mode: 'fly', at: [-62, -88, 27], look: [52, 8, 17] },
+  { id: 'view', name: 'Classic view', mode: 'fly', at: [-36, -112, 34], look: [52, 14, 17] },
   { id: 'belvedere', name: 'Belvedere', mode: 'walk', at: [34, 0, 14.2], look: [-20, -12, 17] },
   { id: 'ziro', name: 'Above the town', mode: 'fly', at: [-170, 20, 120], look: [30, 0, 10] },
 ];
