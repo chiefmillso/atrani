@@ -228,6 +228,11 @@ free = np.clip(np.where(fx, 0, distance_transform_edt(~fx) * ST) / 14, 0, 1)
 T += free * steep * near * (fbm(X, Y, 26) * 1.8 + np.abs(fbm(X, Y, 8, 3)) * 1.5)
 T[~sea] = np.maximum(T[~sea], .02 + np.minimum(dl[~sea], 8) * .03)
 T[sea] = -np.minimum(.02 + ds[sea] * .12, 24)
+# the Dragone comes out from under the car park, pools between two boulder banks and slips through the sand bar to the sea (OSM stream line, eased)
+RIVER = [(-.6, -44.8, 3.0), (.9, -48.5, 3.1), (5, -59, 3.3), (9.6, -67, 3.0), (14.5, -72.6, 1.7), (20, -75.6, 1.6), (28, -78.5, 2.6)]
+rl = LineString([p[:2] for p in RIVER]); rc = np.r_[0, np.cumsum(np.hypot(*np.diff([p[:2] for p in RIVER], axis=0).T))]
+rd, rt = shapely.distance(rl, pts), shapely.line_locate_point(rl, pts); rw = np.interp(rt, rc, [p[2] for p in RIVER]); m = rd < 14
+T[m] = np.minimum(T[m], np.interp(rt[m], [0, rc[3], rc[4], rc[-1]], [-.75, -.7, -.45, -.8]) + np.maximum(0, rd[m] - rw[m]) * np.interp(rt[m], [0, rc[3], rc[4], rc[-1]], [1.15, .9, .42, .3]))
 print('terrain core', T.shape, T.min(), T.max())
 
 # ---------- cliffs and sea rocks: 1 m voxels, meshed offline ----------
@@ -458,6 +463,8 @@ for a, b_ in inside(core, 5.2, rnd, .5):
     if ground(a, b_)[0] < 5 or sl > 1.9 or rnd.random() < sl * .33: continue
     bush.append([round(a, 1), round(b_, 1)])
 groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'LineString' and g.intersects(core)]
+# banks as mapped, carried on to the waterline as photographed; the first runs along the west side, the second along the east
+groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]

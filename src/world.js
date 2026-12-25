@@ -46,7 +46,7 @@ export function buildStreets(W, T, vis, col, inst) {
       parapet(E[i], E[i + 1], [vis, col]);
     }
   }
-  for (const r of W.parking) for (const g of [vis, col]) { g.poly(r, [], 3.02, ASPH, K.ASPHALT); r.forEach((a, i) => g.wall(a, r[(i + 1) % r.length], .2, 3.02, STONE, K.STONE)); }
+  for (const r of W.parking) for (const g of [vis, col]) { g.poly(r, [], 3.02, ASPH, K.ASPHALT); r.forEach((a, i) => g.wall(a, r[(i + 1) % r.length], -1.2, 3.02, STONE, K.STONE)); }
   const pz = W.piazza; for (const g of [vis, col]) g.poly(pz, [], 4.62, hex('#6b6864'), K.SCALLOP);
   pz.forEach((a, i) => vis.wall(a, pz[(i + 1) % pz.length], 3.6, 4.62, STONE, K.STONE));
 }
@@ -84,4 +84,4 @@ function viaduct(P, L, R, T, G, inst, ramp) {
   for (let i = 0; i < P.length - 1; i++) { const a = L[i], b = L[i + 1]; for (const g of G) if (a[0] > 75 || a[0] < -45) parapet(a, b, [g]); }
 }
 export { IRON, WALLC, STONE, PAVE };
-export const beachKind = (W) => (x, y, z) => (z < 3.6 && z > -4 && W.beach.some((r) => inRing(x, y, r)) ? { k: K.SAND, c: hex('#6d6459') } : z < 0 ? { k: K.SAND, c: hex('#6d7a70') } : null);
+export const beachKind = (W) => (x, y, z) => (z < 3.6 && z > -4 && (W.beach.some((r) => inRing(x, y, r)) || (z < 1.4 && x > -29 && x < 72 && y < -36 && y > -118)) ? { k: K.SAND, c: hex('#6d6459') } : z < 0 ? { k: K.SAND, c: hex('#6d7a70') } : null);
