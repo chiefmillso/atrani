@@ -297,7 +297,7 @@ blds = unary_union([g for g, p in load('building') if g.intersects(core) and not
 lanes = unary_union([s['g'] for s in open_streets])
 clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
 # hillsides that photographs show as stepped lemon terraces: above the west side of town, round the Carmine, and under the eastern cliff
-TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(34, 62), (60, 50), (110, 70), (142, 110), (140, 212), (92, 214), (52, 130)]), Polygon([(-176, 232), (-100, 232), (-98, 300), (-112, 392), (-196, 392), (-188, 300)])]); shapely.prepare(TERRZ)
+TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(34, 62), (60, 50), (110, 70), (142, 110), (140, 212), (92, 214), (52, 130)]), Polygon([(-140, 184), (-104, 180), (-84, 196), (-90, 240), (-142, 240)]), Polygon([(-176, 232), (-100, 232), (-98, 300), (-112, 392), (-196, 392), (-188, 300)])]); shapely.prepare(TERRZ)
 def TERR(X, Y): return shapely.contains_xy(TERRZ, X, Y)
 def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)), 178, np.where((X < -58) & (Y < 60), 128, np.where(X > 20, 58, np.where(Y > 232, 126, 92))))   # mapped orchards run right up the slope
 def cliffs(H, X, Y, clear):
@@ -523,6 +523,10 @@ special_anchor = [round(float(v), 2) for v in (_p[0], _p[1], np.percentile(_q[_q
 # ---------- the sports pitch by the Carmine sits on a walled platform ----------
 pit = Polygon([(-74.4, 193.3), (-63.9, 206.1), (-41.5, 187.8), (-52.0, 175.0)]); m = shapely.contains_xy(pit.buffer(1), X, Y); PITZ = round(float(np.median(TG[m])), 2); T[m] = np.minimum(T[m], PITZ - .3); TG[m] = np.minimum(TG[m], PITZ); m = ~m & (shapely.distance(pit, pts) < 5) & ~fx; T[m] = np.minimum(T[m], PITZ + .4); TG[m] = np.minimum(TG[m], PITZ + .4)
 m = (shapely.distance(LineString([(-50.75, -80.2), (-49.45, -72.8), (-48.15, -65.2), (-46.1, -54.8)]), pts) < 3.4) & (T > 13); T[m] = np.minimum(T[m], 12.9); TG[m] = T[m]
+# The slope on the right where Via dei Dogi ends: a path on a low wall, then gardens stepping up to the Carmine, from street photographs
+_ds = LineString(next(s['pts'] for s in open_streets if s['name'] == 'Via dei Dogi' and max(p[1] for p in s['pts']) > 205)); _q = np.asarray(_ds.coords); _q = _q if _q[0, 1] > _q[-1, 1] else _q[::-1]; HEADL = LineString(_q[:16]); _e = _q[0]; _u = (_q[0] - _q[5]) / np.hypot(*(_q[0] - _q[5])); _r = np.array([_u[1], -_u[0]])
+_a = (X - _e[0]) * _u[0] + (Y - _e[1]) * _u[1]; _b = (X - _e[0]) * _r[0] + (Y - _e[1]) * _r[1]; _dd = np.where(_a < 0, shapely.distance(_ds, pts), _b); _tt = shapely.line_locate_point(LineString(_q), pts)
+_cap = 27.3 + np.interp(_dd, [0, 7.4, 9.6, 60], [0, 0, 4.2, 47]) + np.maximum(0, _tt - 17) * 2.2 + np.maximum(0, _a) * .55; m = (_b > 0) & (_dd < 60) & (_tt < 45) & (_a < 40) & ~fx & (shapely.distance(pit, pts) > 5); print('garden slope', int((T[m] > _cap[m]).sum())); T[m] = np.minimum(T[m], _cap[m]); TG[m] = np.minimum(TG[m], _cap[m])
 # ---------- lemon terraces: beds cut along the contours, with a dry-stone wall under each ----------
 import contourpy
 def polys(g): return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > 5]
@@ -530,7 +534,7 @@ TH = 2.7; S_ = gaussian_filter(TG, 1.3); gy, gx = np.gradient(S_, ST); sl_ = np.
 _brk = gaussian_filter(np.random.default_rng(8).standard_normal(X.shape), 5); _brk /= _brk.std()   # outcrops and scrub interrupt the beds
 m = TERR(X, Y) & (sl_ > .2) & (sl_ < 1.45) & (S_ > 13) & (S_ < TTOP(X, Y) + 8 + 9 * _brk) & (_brk < 1.15) & ~fx & ~sea & (clear > 1.6) & (td > 13) & (shapely.distance(pit, pts) > 1.5)
 m = binary_dilation(binary_erosion(m), iterations=1); hs_ = ST / 2
-tz = unary_union([box(a - hs_, b - hs_, a + hs_, b + hs_) for a, b in zip(X[m], Y[m])]).buffer(1.6).buffer(-2.9).buffer(1.1).simplify(.5); tz = tz.difference(lanes.buffer(1.6)).difference(blds.buffer(.9))
+tz = unary_union([box(a - hs_, b - hs_, a + hs_, b + hs_) for a, b in zip(X[m], Y[m])]).buffer(1.6).buffer(-2.9).buffer(1.1).simplify(.5); tz = tz.difference(lanes.buffer(1.6)).difference(blds.buffer(.9)).difference(HEADL.buffer(10.4))
 tz = unary_union([g for g in polys(tz) if g.area > 90]); shapely.prepare(tz)
 _ny, _nx = np.mgrid[0:(X.shape[0] - 1) * 2 + 1, 0:(X.shape[1] - 1) * 2 + 1] / 2; SF = map_coordinates(S_, [_ny, _nx], order=1); CG = contourpy.contour_generator(X[0, 0] + _nx * ST, Y[0, 0] + _ny * ST, SF, fill_type='OuterOffset'); beds = []; tr_ = random.Random(3)
 def sat(x, y): return map_coordinates(S_, [(np.atleast_1d(y) + 240) / ST, (np.atleast_1d(x) + 330) / ST], order=1)
@@ -758,10 +762,19 @@ for a, b_ in inside(core, 4.0, rnd, .5):
     if occupied.contains(Point(a, b_)) or ocean.contains(Point(a, b_)): continue
     e = 2; sl = math.hypot(*(ground(a + e, b_) - ground(a - e, b_)), *(ground(a, b_ + e) - ground(a, b_ - e))) / 4
     if hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
-    if Point(a, b_).distance(tl_) < 11 or Point(a, b_).distance(Polygon(carmine)) < 4 or math.hypot(a + 80, b_ - 203) < 9 or yard.distance(Point(a, b_)) < 4: continue
+    if Point(a, b_).distance(tl_) < 11 or Point(a, b_).distance(HEADL) < 9 or Point(a, b_).distance(Polygon(carmine)) < 4 or math.hypot(a + 80, b_ - 203) < 9 or yard.distance(Point(a, b_)) < 4: continue
     if tz.contains(Point(a, b_)) and rnd.random() > .3 or pit.distance(Point(a, b_)) < 3: continue
     if ground(a, b_)[0] < 5 or sl > 1.9 or rnd.random() < sl * .33: continue
     bush.append([round(a, 1), round(b_, 1)])
+# broad-leaved trees over the gardens and lower slopes at the head of the town
+trees = []
+for a, b_ in inside(Polygon([(-150, 176), (-88, 176), (-84, 215), (-104, 262), (-120, 330), (-200, 330), (-196, 240), (-176, 200)]), 5.2, rnd, .45):
+    p_ = Point(a, b_)
+    if occupied.contains(p_) or p_.distance(HEADL) < 9.5 or p_.distance(tl_) < 6 or p_.distance(Polygon(carmine)) < 5 or hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
+    sl = math.hypot(ground(a + 2, b_)[0] - ground(a - 2, b_)[0], ground(a, b_ + 2)[0] - ground(a, b_ - 2)[0]) / 4
+    if sl > 1.6 or rnd.random() > (.8 if a > -140 else .5): continue
+    trees.append([round(a, 1), round(b_, 1), round(float(ground(a, b_)[0]), 1)])
+print('broadleaf', len(trees)); lemons = [l for l in lemons if all(math.hypot(l[0] - t[0], l[1] - t[1]) > 2.2 for t in trees)]
 groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'LineString' and g.intersects(core)]
 # banks as mapped, carried on to the waterline as photographed; the first runs along the west side, the second along the east
 groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
@@ -795,6 +808,6 @@ def heap(line, w, h, lo, hi, gap):   # rip-rap: overlapping blocks in a low ridg
     return o
 sr += heap(spit, 4.6, 2.3, .75, 1.25, 1.45) + heap(LineString([(80.5, -43.4), (86, -43.6), (95, -42.4), (104.4, -39.6), (112.3, -28.3), (120, -16.5), (126, -7.5), (125.6, -1)]), 1.9, 1.9, .65, 1.2, 1.4)
 lamps = [l for l in lamps if not cp.buffer(.6).contains(Point(l[0], l[1])) or l[2] > 12]
-W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, terraces=dict(h=TH, beds=[b for _, b in beds]), lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
+W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge if HEADL.distance(Point(l[0], l[1])) > 9.8], buildings=out, special=special, streets=S, lamps=lamps, terraces=dict(h=TH, beds=[b for _, b in beds]), lemons=lemons, bush=bush, broadleaf=trees, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])
 json.dump(W, open(f'{A.out}/world.json', 'w'), separators=(',', ':')); import gzip; open(f'{A.out}/terrain.dat', 'wb').write(gzip.compress(bio, 9, mtime=0))  # gzip; the app inflates it itself
