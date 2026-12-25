@@ -3,7 +3,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -64,7 +64,7 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     float at = b.z*front*down/(d2+.8)*max(0.,1.-d2/1150.);
     vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.70,.37) : vec3(1.,.65,.31);
     float nl = max(0.,dot(N,L)*.85+.15);
-    sum += col*at*nl; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
+    sum += col*at*nl*1.3; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
   }
   return sum*uLampOn;
 }`;
@@ -98,12 +98,12 @@ else if (kd==6) {
   float dc = distance(cameraPosition,WP), sFar = 0.; if (dc>150.) { // far slopes: noise turned and mixed at sizes that never line up, so no pattern repeats across a hillside
     vec3 q1 = vec3(WP.x*.81-WP.z*.59,WP.y,WP.x*.59+WP.z*.81), q2 = vec3(WP.x*.34+WP.z*.94,WP.y,WP.z*.34-WP.x*.94); vec4 f1 = tri(q1,wn,.0083), f2 = tri(q2,wn.zyx,.0219), f3 = texture2D(uNoise,q2.xz*.0019); float k = smoothstep(150.,520.,dc);
     nB = mix(nB, clamp((f1.gbar*.45+f2*.35+f3*.2-.5)*1.7+.5,0.,1.), k); nC = mix(nC, clamp((f2.brga*.6+f1.brga*.4-.5)*1.5+.5,0.,1.), k);
-    vec4 e1 = texture2D(uNoise,q1.xz*.00213), e2 = texture2D(uNoise,q2.xz*.0061); sFar = (abs(e1.r-.5)*46.+abs(e2.g-.5)*15.)*smoothstep(420.,1000.,dc); } // gullies and spurs finer than the terrain model holds
+    vec4 e1 = texture2D(uNoise,q1.xz*.00213), e2 = texture2D(uNoise,q2.xz*.0061); sFar = (abs(e1.r-.5)*46.+abs(e2.g-.5)*7.)*smoothstep(420.,1000.,dc); } // gullies and spurs finer than the terrain model holds
   float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = mix(texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r, tri(WP*vec3(1.,.16,1.),wn,.05).g, smoothstep(.25,.6,sl));
   // limestone: pale and buff blocks, dark in the joints and hollows, with grey water stains and scrub rooted in the cracks
   float cavi = diffuseColor.r, far6 = smoothstep(60.,420.,distance(cameraPosition,WP)), vf6 = smoothstep(500.,1100.,distance(cameraPosition,WP)); vec2 cu = rockUV(WP+vec3(nB.r,nB.g,nB.b)*1.6,wn,(nB.g-.5)*.5), cv = vec2(cu.x*.9+cu.y*.22,cu.y-cu.x*.16); float ci, cj, ck1 = cobble(cv*vec2(.24,.30)+nA.rg*2., ci), ck2 = cobble(cv*vec2(.95,1.25)+nB.rg*1.5, cj); ck1 = mix(ck1,1.,vf6);
   ci = mix(ci,.5,vf6); cj = mix(cj,.5,far6); float tone = strata*.35+nB.r*.3+ci*.35; vec3 rock = mix(vec3(.25,.215,.175), vec3(.56,.51,.43), smoothstep(.25,.72,tone)); rock = mix(rock, vec3(.52,.36,.21), smoothstep(.40,.66,nA.g*.7+cj*.12+ci*.18)*.6); rock *= mix(.72,1.16,nC.r)*mix(.82,1.12,cj);
-  rock *= mix(mix(.55,1.,ck1),1.,far6*.3)*mix(mix(.6,1.,ck2),.88,far6); rock *= mix(.26,1.08,smoothstep(.22,.80,cavi)); rock *= mix(.5,1.,smoothstep(-.55,.05,wn.y))*.86;
+  rock *= mix(mix(.62,1.,ck1),1.,smoothstep(40.,190.,dc)*.92)*mix(mix(.6,1.,ck2),.88,far6); rock *= mix(.26,1.08,smoothstep(.22,.80,cavi)); rock *= mix(.5,1.,smoothstep(-.55,.05,wn.y))*.86;
   rock = mix(rock, vec3(.13,.125,.115), smoothstep(.56,.74,tri(WP*vec3(1.,.3,1.)+nB.rgb*3.,wn,.017).b)*.55*smoothstep(.45,.9,sl)); rock = mix(rock, vec3(.62,.58,.52), smoothstep(.66,.8,nB.g)*.3);
   vec3 green = mix(vec3(.018,.034,.010), vec3(.066,.098,.026), nB.r); green = mix(green, vec3(.17,.16,.065), smoothstep(.62,.92,nA.g)*.45); green *= mix(.55,1.2,nC.g); { float fd = smoothstep(300.,1500.,distance(cameraPosition,WP)); vec4 nE = texture2D(uNoise,WP.xz*.0011); green = mix(green, mix(vec3(.020,.036,.013),vec3(.088,.100,.040),smoothstep(.35,.8,nD.r*.3+nE.g*.3+nB.r*.4)), fd*.85); }
   float g = smoothstep(.56,.34, sl + (nB.g-.5)*.62 + (nA.b-.5)*.42 - smoothstep(3.,14.,sFar)*0.) * smoothstep(9.,19.,WP.y+nB.r*5.);
@@ -131,6 +131,9 @@ else if (kd==15) { // beach passage: courses follow the vault; on the faces the 
   base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
 else if (kd==19) { // canvas: slack folds, a woven surface, rain marks, and daylight glowing through
   float fo = texture2D(uNoise, vec2(WP.x+WP.z,WP.y)*.31).r; base *= mix(.82,1.06,fo)*mix(.9,1.05,nB.g)*(.965+.035*sin((WP.x+WP.z)*300.)*sin((WP.y+WP.x-WP.z)*300.)*smoothstep(.7,.3,distance(cameraPosition,WP))); base = mix(base, base*vec3(.78,.74,.66), smoothstep(.56,.8,nB.r)*.5); totalEmissiveRadiance += base*vec3(1.,.95,.84)*(1.-uNight)*mix(.34,.5,fo); sBump = fo*.02; sRough = .95; }
+else if (kd==21) { // woven cane: flat strands over and under, dark in the gaps
+  float px = fwidth(WP.x)+fwidth(WP.y)+fwidth(WP.z), fw = smoothstep(.012,.003,px); vec2 cw = vec2((abs(wn.x)>abs(wn.z)?WP.z:WP.x)*62., (abs(wn.y)>.7?(abs(wn.x)>abs(wn.z)?WP.x:WP.z):WP.y)*62.); vec2 cf = abs(fract(cw)-.5)*2.; float ov = mod(floor(cw.x)+floor(cw.y),2.); float st = ov>.5 ? 1.-pow(cf.x,4.) : 1.-pow(cf.y,4.);
+  base *= mix(.72,mix(.30,1.12,st),fw)*mix(.82,1.12,nB.r)*mix(.9,1.1,ov*fw+.5*(1.-fw)); sRough = .6; }
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
