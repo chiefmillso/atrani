@@ -104,7 +104,7 @@ function collegiata(s, vis, both, T, inst) {
   // facade and tower
   facade(vis, 89.6, 15.1, z); col1(both, vis, 89.6, 15.1, z);
   bellTower(vis, both, 104.3, 12.6, z);
-  both((g) => g.poly([[76.5, 15], [107, 15], [107, 29], [76.5, 32]], [], z + .02, hex('#a29b8e'), K.COBBLE));
+  both((g) => g.poly([[76.5, 15], [107, 15], [107, 29], [81.9, 31.4], [79.6, 31.4], [79.6, 29.65], [76.5, 29.65]], [], z + .02, hex('#a29b8e'), K.COBBLE));
   // terrace railing over the sea
   for (const [x0, y0, x1, y1] of []) { const l = Math.hypot(x1 - x0, y1 - y0); V((x0 + x1) / 2, (y0 + y1) / 2, z - .2, z + 1, x0 === x1 ? .3 : l, x0 === x1 ? l : .3, WHITE); }
 }
