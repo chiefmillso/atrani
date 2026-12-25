@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Soup, hex, rng, inRing } from './util.js';
 import { K } from './materials.js';
+import { thin } from './cull.js';
 
 // limewash as the photographs show it: about half the houses white, the rest cream, pale yellow, pinks, ochre and the odd terracotta
 const MIX = (o) => Object.entries(o).flatMap(([h, n]) => Array.from({ length: n }, () => hex(h)));
@@ -141,6 +142,12 @@ export function buildBuildings(W, T, vis, col, inst) {
     });
   }
 }
+
+// How each unit is treated with distance: a plainer version beyond `lod` metres, nothing at all beyond `max`.
+const flat = (x, w) => part(new THREE.PlaneGeometry(w, 1.5), '#b0b0b0', x, .75, .06), F = (k, lod, least) => ({ far: thin(UNITS[k], least), lod });
+export const AFAR = { shutters: { far: merge([flat(-.87, .5), flat(.87, .5)]), lod: 45, shade: merge([flat(-.87, .5), flat(.87, .5)]) }, closed: { far: merge([part(B(.03, 1.5, .02), '#4a4a4a', 0, .75, .07), part(B(1.3, .12, .14), '#ddd6c8', 0, 1.56, .02), part(B(1.36, .09, .2), '#d5cdbd', 0, -.05, .05), flat(-.26, .52), flat(.26, .52)]), lod: 45 },
+  window: F('window', 60, .045), small: F('small', 60, .045), arched: F('arched', 60, .045), tall: F('tall', 100, .045), door: F('door', 60), oak: F('oak', 45), surround: F('surround', 60), balcony: { ...F('balcony', 85, .06), shade: UNITS.balcony }, archshop: F('archshop', 60), pent: F('pent', 60), dish: F('dish', 70, .08),
+  grille: { max: 60, mirror: false }, tile: { max: 45, mirror: false }, vent: { max: 60, mirror: false }, meter: { max: 80, mirror: false }, sill: { max: 90, mirror: false }, pots: { max: 90, mirror: false }, seats: { max: 150, mirror: false }, aerial: { max: 170, mirror: false } };
 
 export function instanceUnits(inst, mat) {
   const out = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(1, 1, 1), white = new THREE.Color(1, 1, 1);
