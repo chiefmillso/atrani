@@ -77,7 +77,7 @@ function sportsDome(W, vis, both) {
 
 /** Bell tower of the Collegiata: three square stages of brown stone framing white panels, an octagon of open arches, a smaller one with round windows, and a flat crown, from photographs. */
 export function bellTower(vis, both, x, y, z) {
-  const BR = hex('#6b5140'), BL = hex('#7b604b'), DK = hex('#4b3a2e'), PA = hex('#e7e1d3'), BLK = hex('#15120f'), IR = hex('#1f1c1a');
+  const BR = hex('#8f5f42'), BL = hex('#9c6f50'), DK = hex('#5e4030'), PA = hex('#e7e1d3'), BLK = hex('#15120f'), IR = hex('#1f1c1a');
   both((g) => g.box(x, y, z - 14, z + 19.3, 5.3, 5.3, 0, PA, K.PLASTER));
   const sq = (h0, h1, w, c, k = K.STONE) => vis.box(x, y, z + h0, z + h1, w, w, 0, c, k), face = (r, a) => frame(vis, [x + Math.cos(a) * r, y + Math.sin(a) * r], [Math.cos(a), Math.sin(a)]);
   // cornice: stepped mouldings over a row of dentils and, on the large ones, deep corbels
