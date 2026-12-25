@@ -282,7 +282,8 @@ def fbm(X, Y, s, o=4):
     return out
 near = np.minimum(1, dl / 22)
 H = np.maximum(H, .4 + dl * .25) if True else H
-blds = unary_union([g for g, p in load('building') if g.intersects(core)]); shapely.prepare(blds)
+ONFACE = Polygon([(40, 145), (58, 145), (58, 162), (40, 162)]).centroid.buffer(9)   # a mapped outline that falls on the sheer face
+blds = unary_union([g for g, p in load('building') if g.intersects(core) and not (g.centroid.within(ONFACE))]); shapely.prepare(blds)
 lanes = unary_union([s['g'] for s in open_streets])
 clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
 # hillsides that photographs show as stepped lemon terraces: above the west side of town, round the Carmine, and under the eastern cliff
@@ -295,7 +296,9 @@ def cliffs(H, X, Y, clear):
     h = H + fbm(X, Y, 48, 3) * 7; lo, hi = 42, 126; mid = 66 + 14 * np.clip((-X - 60) / 40, 0, 1)   # the eastern face stands close behind the last houses
     c = lo + (hi - lo) / (1 + np.exp(-(h - mid) / 3.4)); w = np.clip((clear - 7) / 11, 0, 1) * sl * ((H > 40) & (H < 150)) * np.clip((H - 40) / 12, 0, 1) * np.clip((150 - H) / 18, 0, 1)
     w = w * (1 - np.clip(gaussian_filter((TERR(X, Y) & (H < TTOP(X, Y))).astype(float), 3.5), 0, 1))
-    return H + (c - H) * w * .92
+    r = H + (c - H) * w * .92
+    from scipy.ndimage import grey_opening
+    o = gaussian_filter(grey_opening(r, size=(9, 9)), 1); return np.where((r - o > 3.5) & (H > 40) & (clear > 6), o + 3.5 * np.tanh((r - o) / 7), r)   # no needles along the crest
 H = cliffs(H, X, Y, np.where((X > -10) & (Y > 55), np.minimum(np.maximum(clear, 18 * (H > 76)), shapely.distance(_cl, shapely.points(X, Y))), clear))
 fix = np.full(H.shape, np.nan)
 allg = shapely.STRtree([LineString(s['pts']) for s in open_streets])
@@ -421,7 +424,15 @@ def voxel_cliffs(T, X, Y, clear, soft):
     vol = [gaussian_filter(rng.standard_normal((72, 72, 72)).astype(np.float32), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]
     n3 = lambda k, x, y, z, s, sz: map_coordinates(vol[k], [(z / sz) % 72, (y / s) % 72, (x / s) % 72], order=1, mode='grid-wrap')
     hs = lambda M, x, y: map_coordinates(M, [(y - Y[0, 0]) / ST, (x - X[0, 0]) / ST], order=1)
-    V, F, off, CH = [], [], 0, 40
+    V, F, off, CH, AO = [], [], 0, 40, []
+    # jointed limestone: two sizes of irregular block, each standing proud of its neighbours or set back from them, with an open joint between
+    from scipy.spatial import cKDTree
+    def blocks(sx, sz, seed):
+        g_ = np.random.default_rng(seed); nx, ny, nz = int((X[0, -1] - X[0, 0] + 12) / sx) + 2, int((Y[-1, 0] - Y[0, 0] + 12) / sx) + 2, int(190 / sz) + 2
+        k, j, i = np.meshgrid(np.arange(nz), np.arange(ny), np.arange(nx), indexing='ij'); c_ = np.stack([i, j, k], -1).reshape(-1, 3) + g_.uniform(-.48, .48, (nx * ny * nz, 3)); return cKDTree(c_.astype(np.float32)), g_.uniform(-1, 1, len(c_)), sx, sz
+    def block(B, a, b, c):
+        t_, o_, sx, sz = B; dd_, ii = t_.query(np.c_[(a - X[0, 0] + 6) / sx, (b - Y[0, 0] + 6) / sx, (c + 10) / sz].astype(np.float32), k=2, workers=-1); return o_[ii[:, 0]], np.exp(-(dd_[:, 1] - dd_[:, 0]) * 7)
+    B1, B2 = blocks(12, 15, 3), blocks(4.6, 3.7, 4)
     for cy in np.arange(Y[0, 0], Y[-1, 0], CH):
         for cx in np.arange(X[0, 0], X[0, -1], CH):
             sub = (X >= cx - 2) & (X <= cx + CH + 2) & (Y >= cy - 2) & (Y <= cy + CH + 2)
@@ -433,18 +444,21 @@ def voxel_cliffs(T, X, Y, clear, soft):
             d = (h[None] - z3) / np.sqrt(1 + s2 ** 2)[None]; near_ = np.abs(d) < 7
             q = np.zeros(d.shape); a, b, c = x3[near_], y3[near_], z3[near_]
             blocky = n3(0, a, b, c, 9, 15) * 1.25 + (.5 - np.abs(n3(1, a, b, c, 5.5, 9))) * .95 + n3(2, a, b, c, 2.4, 2.8) * .32
-            bed = np.sin(c / 2.6 + n3(1, a, b, c, 22, 22) * 1.6); q[near_] = blocky + np.sign(bed) * np.abs(bed) ** .4 * .38
+            bed = np.sin(c / 2.6 + n3(1, a, b, c, 22, 22) * 1.6); u1, u2 = n3(1, a, b, c, 7, 7) * 1.7, n3(2, a, b, c, 6, 6) * 1.7; dip = c + (a * .5 - b * .8) * .16
+            o1, j1 = block(B1, a + u1, b + u2, dip + u1); o2, j2 = block(B2, a + u2 * .6, b + u1 * .6, dip + u2 * .5)
+            q[near_] = blocky * .75 + np.sign(bed) * np.abs(bed) ** .4 * .3 + o1 * 1.9 - j1 * 1.5 + o2 * .95 - j2 * .55 - np.clip(n3(0, a, b, c, 17, 13) - 1.35, 0, 1.5) * 3.2   # the last term hollows out caves
             d = d + q * ww[None]
             if d.min() >= 0 or d.max() <= 0: continue
             v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] + cx, v[:, 1] + cy, v[:, 0] + z0]); g = v[f].mean(1)
             f = f[m[np.clip(np.round((g[:, 1] - Y[0, 0]) / ST).astype(int), 0, m.shape[0] - 1), np.clip(np.round((g[:, 0] - X[0, 0]) / ST).astype(int), 0, m.shape[1] - 1)]]
-            V.append(v); F.append(f + off); off += len(v)
-    V, F = np.concatenate(V), np.concatenate(F); u, inv = np.unique(np.round(V / .02).astype(int), axis=0, return_inverse=True); F = inv.reshape(-1)[F]
+            AO.append(map_coordinates(q * ww[None], [v[:, 2] - z0, v[:, 1] - cy, v[:, 0] - cx], order=1)); V.append(v); F.append(f + off); off += len(v)
+    V_ = V; V, F = np.concatenate(V), np.concatenate(F); u, inv = np.unique(np.round(V / .02).astype(int), axis=0, return_inverse=True); F = inv.reshape(-1)[F]
     F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; used, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); u = u[used]
     p = u * .02; nn = np.cross(p[F[:, 1]] - p[F[:, 0]], p[F[:, 2]] - p[F[:, 0]])
     if nn[:, 2].sum() < 0: F = F[:, ::-1]; nn = -nn
     nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = p[F].mean(1); r = rng.random(len(F))
-    led = cen[(nn[:, 2] > .74) & (r < .06) & (cen[:, 2] > 9)]
+    tuft = np.sin(cen[:, 0] * .13 + 2 * np.sin(cen[:, 1] * .07)) * np.sin(cen[:, 2] * .17 + cen[:, 1] * .09) > -.25   # plants gather in some parts of the face and leave others bare
+    led = cen[(((nn[:, 2] > .62) & (r < .055)) | ((nn[:, 2] > .2) & tuft & (r < .014))) & (cen[:, 2] > 9)]; global cavity; cavity = (cKDTree(np.concatenate(V_).astype(np.float32)), np.concatenate(AO))
     return u, F, binary_erosion(m, iterations=1), led
 def simplify(u, F, keep):
     import fast_simplification
@@ -540,7 +554,8 @@ terr = dict(core=blob(T, X, Y, ST), mid=blob(T2, X2, Y2, 10.0), far=blob(T3, X3,
 def raw(a, t):
     global bio
     bio += b'\0' * (-len(bio) % 4); o = len(bio); a = a.astype(t); bio += a.tobytes(); return dict(offset=o, n=int(a.size))
-rock = dict(scale=.02, pos=raw(rock_v, '<i2'), idx=raw(rock_f, '<u4'), hole=raw(hole, 'u1'))
+_d, _i = cavity[0].query(rock_v.astype(np.float32) * .02, workers=-1); _q = np.where(_d < 1.5, cavity[1][_i], .8); print('relief', np.percentile(_q, [5, 25, 50, 75, 95]).round(2))
+rock = dict(scale=.02, pos=raw(rock_v, '<i2'), idx=raw(rock_f, '<u4'), hole=raw(hole, 'u1'), cav=raw(np.clip((_q + 3) / 4.2 * 255, 0, 255).astype(np.uint8), 'u1'))
 def ground(x, y):
     x, y = np.atleast_1d(x), np.atleast_1d(y)
     return map_coordinates(TG, [(y + 240) / ST, (x + 330) / ST], order=1, mode='nearest')
@@ -565,6 +580,7 @@ for g, p in load('building'):
     if not g.intersects(region): continue
     kind = SPECIAL.get(name(p)); c = g.centroid; incore = core.contains(c)
     if kind == 'skip': continue
+    if g.centroid.within(ONFACE): continue
     if g.distance(Point(-86, 216)) < 1 and g.area > 150: carmine = ring(polys(g)[0].exterior); continue
     if kind:
         zz = (ground if incore else ground2)(c.x, c.y)[0]
@@ -680,9 +696,13 @@ for sq, zz, side in ((terrace, TZ, _d), (playsq, PLAYZ, _d)):   # squares: along
 lamps = [l for l in lamps if not (l[5] != 2 and LineString([(-13, 50), (-16, 57), (-21, 65)]).distance(Point(l[0], l[1])) < 4.5) and not (_wl.distance(Point(l[0], l[1])) < 6 and -16 < l[1] < 66 and l[2] > 20.9)]
 for t in (tB - 14, (tB + tC) / 2, tD + 9, tD + 24): p = beside(t, WO + .55); lamps.append([round(float(p[0]), 2), round(float(p[1]), 2), round(float(np.interp(t, np.r_[ts_, tC, tD], np.r_[h_, LZ, SQ])) + 4.1, 2), 0, 1, 1])
 lamps = [l for l in lamps if not (l[5] == 3 and math.hypot(l[0] - 9.2, l[1] - 7.3) < 3)]   # the middle of the square is open
+_t0, _t1 = arch0(cum_deck), DL.project(Point(10.55, -13.4)); ARC = sorted([(_t0, 3.75, 1), ((_t0 + _t1) / 2, 3.25, 0), (_t1, 3.25, 1)] + [(_t0 - .5 - 8.1 * k, 3.25, 0) for k in range(1, 9)] + [(_t1 + 8.1 * k, 3.25, int(k > 3)) for k in range(1, 12)])
+special['arcade'] = [[*[round(float(v), 2) for v in DL.interpolate(t).coords[0]], r, o_] for t, r, o_ in ARC if t > 1]   # one arch stands in front of each passage from the piazza, the rest are spaced from those
 ph = arch0(cum_deck)   # sconces on the arcade piers, facing the beach
-for k_ in range(-6, 12):
-    t = ph + (k_ + .5) * 8.1; q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
+for (ta_, ra_, _), (tb_, rb_, _) in zip(ARC, ARC[1:]):
+    t = (ta_ + ra_ + tb_ - rb_) / 2;
+    if t < 1: continue
+    q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
     if -45 < q.x < 62: e = np.array([q.x, q.y]) + o * 3.62; lamps.append([*e, max(3.0, float(ground(*e)[0])) + 4.2, *o, 4])
 for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
 for x, y in [(67.2, -23.2), (75.2, -31.2), (112.5, -21.5)]: lamps.append([x, y, QZ + 4.1, 0, 1, 1])   # along the quay
