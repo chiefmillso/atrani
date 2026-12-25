@@ -185,12 +185,12 @@ mk = lambda cls, pts, z_, w, nm='': dict(name=nm, cls=cls, pts=np.array(pts, flo
 mid_ = WO + SW / 2; foot_ = beside(tA, mid_); _r0 = np.array(_ln.interpolate(rt_(111.6, -17.6)).coords[0])
 gone = lambda s: (lambda q: s['cls'] in ('steps', 'footway', 'residential') and not s['cov'] and ((s['cls'] == 'steps' and q[:, 0].min() > 105 and q[:, 0].max() < 118 and q[:, 1].min() > -21 and q[:, 1].max() < 32) or (s['cls'] == 'residential' and np.hypot(*(q - [115.9, 30.7]).T).min() < 1.5)))(np.asarray(s['pts']))
 print('walkway replaces', [(s['cls'], np.asarray(s['pts'])[0].round()) for s in segs if gone(s)]); segs = [s for s in segs if not gone(s)]
-tl2 = np.arange(tD, tF - 1, 2.6); tl2 = np.r_[tl2, tF]; lo2 = np.interp(tl2, [tD, tE, tF], [WO + 3.1, WO + 3.1, 0]); lane2 = mk('residential', [beside(t, o) if o > .1 else _ln.interpolate(t).coords[0] for t, o in zip(tl2, lo2)], np.interp(tl2, [tD, tE, tF], [SQ, SQ, road_z(tF)]), 6.2, 'Largo Maddalena')
+tl2 = np.arange(tD, tF - 1, 2.6); tl2 = np.r_[tl2, tF]; lo2 = np.interp(tl2, [tD, tE, tF - 3.5, tF], [WO + 3.1, WO + 3.1, WO + 1.1, 0]); lane2 = mk('residential', [beside(t, o) if o > .1 else _ln.interpolate(t).coords[0] for t, o in zip(tl2, lo2)], np.interp(tl2, [tD, tE, tF], [SQ, SQ, road_z(tF)]), 6.2, 'Largo Maddalena')
 lane2['wl'] = np.full(len(tl2), 3.1); lane2['wr'] = np.clip(lo2 - WO + .0, .4, 3.1)
 LX = beside((tB + tC) / 2, WO + SW - .3)
 walk_ = [mk('footway', [_r0, (_r0 + foot_) / 2, foot_], [road_z(rt_(111.6, -17.6)), zA, zA], 1.6), mk('steps', [beside(t, mid_) for t in ts_], h_, SW), mk('footway', [beside(t, mid_) for t in np.linspace(tB, tC, 5)], [LZ] * 5, SW),
          mk('steps', [beside(t, mid_) for t in np.linspace(tC, tD, 4)], np.linspace(LZ, SQ, 4), SW), mk('steps', [LX + (np.array([108.7, 22.6]) - LX) * f for f in np.linspace(0, 1, 6)], np.linspace(LZ, 27.0, 6), 4.8), lane2]
-segs += walk_; tw_ = np.arange(tA, rt_(116.5, 69.9), 1.05); zw_ = np.interp(tw_, np.r_[ts_, tC, tD, tE, tF], np.r_[h_, LZ, SQ, SQ, road_z(tF)])
+segs += walk_; tw_ = np.arange(tA, tF - 4.5, 1.05); zw_ = np.interp(tw_, np.r_[ts_, tC, tD, tE, tF], np.r_[h_, LZ, SQ, SQ, road_z(tF)])
 walkway = dict(wall=[[round(float(v), 2) for v in (*beside(t, WO - .1), road_z(t), z_)] for t, z_ in zip(tw_, zw_)], inner=[[round(float(v), 2) for v in (*beside(t, WO + SW), z_)] for t, z_ in zip(ts_, h_)], up=[*LX.round(2).tolist(), 108.7, 22.6], lz=LZ, sq=SQ)
 _wl = LineString([p[:2] for p in walkway['wall']]); _in = LineString([p[:2] for p in walkway['inner']])
 print('streets', len(segs), 'steepest', sorted([(round(float(np.max(np.abs(np.diff(s['z'])) / np.maximum(.4, np.hypot(*np.diff(s['pts'], axis=0).T)))), 2), s['cls'], s['name']) for s in segs if len(s['pts']) > 1 and inner.intersects(s['g'])], reverse=True)[:8])
@@ -207,6 +207,9 @@ for (a, za), (b, zb) in zip(DECKS, DECKS[1:]):
 mermaid = min((s for s in segs if s['cov'] and s['name'] != 'Via dei Dogi' and s['cls'] == 'footway'), key=lambda s: LineString(s['pts']).distance(Point(9.5, -8)))
 _q = np.asarray(mermaid['pts']); _c = np.r_[0, np.cumsum(np.hypot(*np.diff(_q, axis=0).T))]; mermaid['z'] = np.interp(_c if _q[0, 1] > _q[-1, 1] else _c[-1] - _c, [0, 9, _c[-1]], [4.6, 3.6, 3.08]); mermaid['w'] = 4.4; print('mermaid', _q.round(1).tolist())
 seasteps = min((s for s in segs if s['cls'] == 'steps' and not s['cov']), key=lambda s: LineString(s['pts']).distance(Point(62, 1)) + LineString(s['pts']).distance(Point(71, -16))); seasteps['w'] = 2.8
+for _i in range(len(seasteps['pts'])):  # level with the road until its kerb
+    _r = min((r for r in segs if r['cls'] == 'primary' and not r['cov']), key=lambda r: LineString(r['pts']).distance(Point(seasteps['pts'][_i]))); _d = LineString(_r['pts']).distance(Point(seasteps['pts'][_i]))
+    if _d < 3.2: seasteps['z'][_i] = np.interp(LineString(_r['pts']).project(Point(seasteps['pts'][_i])), np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(_r['pts']), axis=0).T))], _r['z']); print('sea steps meet the road', _i, round(float(seasteps['z'][_i]), 2))
 tn = max((s for s in segs if s['cls'] == 'primary' and s['cov'] and np.mean(s['pts'][:, 0]) > -130 and np.mean(s['pts'][:, 0]) < -50), key=lambda s: s['g'].length); print('road tunnel', round(tn['g'].length), 'm')
 open_streets = [s for s in segs if not s.get('el') and not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
 # ---------- lanes run wall to wall: at every point, reach out to the houses on either side ----------
@@ -412,7 +415,13 @@ _lowline = LineString([p for p in np.asarray(LR.coords) if -141 < p[1] < -70 and
 m = seaside_of(_up, (-36, -100)) & (shapely.distance(_up, pts) < 14) & (Y > -133) & (Y < -74) & ~seaside_of(_lowline, (-30, -100)) & (_lz < 6.6); T[m] = np.minimum(T[m], _lz[m] - .25); TG[m] = T[m]
 m = seaside_of(_lowline, (-30, -100)) & (shapely.distance(_lowline, pts) > .8) & (shapely.distance(_lowline, pts) < 6) & (Y > -138) & (Y < -80) & (_lz < 6.6); T[m] = np.minimum(T[m], 1.9); TG[m] = T[m]
 for s in segs:
-    if s['cls'] == 'steps' and np.hypot(*(np.asarray(s['pts']) - [-40, -118]).T).min() < 2: s['deep'] = 1
+    if s['cls'] == 'steps' and np.hypot(*(np.asarray(s['pts']) - [-40, -118]).T).min() < 2:
+        s['deep'] = 1; _q = np.asarray(s['pts'], float); _rd = min((r for r in segs if r['cls'] == 'tertiary'), key=lambda r: LineString(r['pts']).distance(Point(-47.3, -110.2))); _rl = LineString(_rd['pts'])
+        for i in range(len(_q) - 1):  # beside the road above, not under its edge
+            c = _rl.interpolate(_rl.project(Point(_q[i]))); v = _q[i] - [c.x, c.y]; _q[i] = [c.x, c.y] + v / np.hypot(*v) * max(np.hypot(*v), 4.1)
+        for r in segs:  # the path that arrives at its foot follows it
+            if r['cls'] == 'footway' and np.hypot(*(np.asarray(r['pts'])[-1] - s['pts'][0])) < .3: r['pts'] = np.vstack([np.asarray(r['pts'])[:-1], _q[0]]); r['g'] = LineString(r['pts'])
+        s['pts'] = _q; s['g'] = LineString(_q)
 _c = trench[:-1, :-1] | trench[1:, :-1] | trench[:-1, 1:] | trench[1:, 1:]; _a = ~within & (td < 9); _c &= ~(_a[:-1, :-1] | _a[1:, :-1] | _a[:-1, 1:] | _a[1:, 1:]); rr, cc_ = np.nonzero(_c); r0, r1, c0, c1 = rr.min(), rr.max() + 2, cc_.min(), cc_.max() + 2
 lid = dict(x0=float(X[0, c0]), y0=float(Y[r0, 0]), nx=int(c1 - c0), h=[round(float(v), 2) for v in TG[r0:r1, c0:c1].ravel()], on=[int(v) for v in np.pad(_c, ((0, 1), (0, 1)))[r0:r1, c0:c1].ravel()]); print('tunnel lid', _c.sum(), 'cells')
 def voxel_cliffs(T, X, Y, clear, soft):
@@ -758,6 +767,14 @@ for o in out:
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
+# a flight that meets the side of a path stays level until it is clear of that path's edge
+for (x_, y_), lv_ in [((-40.5, 93.6), {1: -.26, 2: -2.15}), ((80.7, 30.7), {1: -.02, 2: -2.65}), ((-55.2, 104.9), {1: -1.6})]:
+    s = min((s for s in segs if s['cls'] == 'steps'), key=lambda s: min(np.hypot(*(np.asarray(s['pts'])[k] - [x_, y_])) for k in (0, -1))); fl = np.hypot(*(np.asarray(s['pts'])[0] - [x_, y_])) > 1; P_, Z_ = np.asarray(s['pts'], float), np.array(s['z'], float)
+    if fl: P_, Z_ = P_[::-1], Z_[::-1]
+    for k, d_ in lv_.items(): Z_[k] = max(Z_[k], Z_[0] + d_)
+    if len(lv_) == 2 and x_ > 0: P_[1] = P_[0] + (P_[1] - P_[0]) * 1.2 / np.hypot(*(P_[1] - P_[0]))
+    if len(lv_) == 1: e_ = (P_[1] - P_[0]) / np.hypot(*(P_[1] - P_[0])); P_ = np.insert(P_, 1, P_[0] + e_ * 1.12, 0); Z_ = np.insert(Z_, 1, Z_[0] - .02)
+    print('level landing', P_[:3].round(1).tolist(), Z_[:4].round(2)); s['pts'], s['z'] = (P_[::-1], Z_[::-1]) if fl else (P_, Z_)
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
           cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {}), **({'deep': 1} if s.get('deep') else {}), **({'wl': [round(float(v), 2) for v in s['wl']], 'wr': [round(float(v), 2) for v in s['wr']]} if 'wl' in s else {})) for s in segs]
 cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and q.y > -4 and rnd.random() < .75]

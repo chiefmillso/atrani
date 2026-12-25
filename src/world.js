@@ -23,7 +23,12 @@ const STONE = hex('#9b9284'), PAVE = hex('#8d8880'), BASALT = hex('#5f5d5a'), AS
 /** Streets, stairs, sea road and its arches. `vis` is drawn, `col` is collision only (ramps instead of steps). */
 export function buildStreets(W, T, vis, col, inst) {
   // where stairs and paths meet a road, its parapet stays open
-  const ways = W.streets.filter((s) => (s.k === 'steps' || s.k === 'footway') && !s.el && !s.cov), gate = (x, y, z, own) => ways.some((s) => s !== own && s.p.some((q, i) => { if (!i) return false; const a = s.p[i - 1], dx = q[0] - a[0], dy = q[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < 1.15 && Math.abs(a[2] + (q[2] - a[2]) * t - z) < .9; }));
+  const ways = W.streets.filter((s) => !['primary', 'secondary', 'tertiary'].includes(s.k) && !s.el && !s.cov), gate = (x, y, z, own) => ways.some((s) => s !== own && s.p.some((q, i) => { if (!i) return false; const a = s.p[i - 1], dx = q[0] - a[0], dy = q[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < (s.k === 'steps' || s.k === 'footway' ? Math.max(1.15, s.w / 2 + .1) : .9) && Math.abs(a[2] + (q[2] - a[2]) * t - z) < .9; }));
+  // a landing is rounded off, but never out over the flight that goes down from it
+  const flights = W.streets.filter((s) => s.k === 'steps' && !s.br), landing = (c, hw) => { let q = Array.from({ length: 10 }, (_, a) => [c[0] + Math.cos(a * .62832) * hw, c[1] + Math.sin(a * .62832) * hw]);
+    for (const s of flights) for (const [e, f] of [[s.p[0], s.p[1]], [s.p.at(-1), s.p.at(-2)]]) { if (Math.hypot(e[0] - c[0], e[1] - c[1]) > .2 || Math.abs(e[2] - c[2]) > .3 || e[2] - f[2] < .12) continue; const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1, side = (p) => ((p[0] - c[0]) * (f[0] - e[0]) + (p[1] - c[1]) * (f[1] - e[1])) / l - .02;
+      q = q.flatMap((p, i) => { const n = q[(i + 1) % q.length], a = side(p), b = side(n), o = a <= 0 ? [p] : []; if (a * b < 0) o.push([p[0] + (n[0] - p[0]) * a / (a - b), p[1] + (n[1] - p[1]) * a / (a - b)]); return o; }); }
+    return q; };
   const town = (s) => s.p[0][0] > -110 && s.p[0][0] < 40 && s.p[0][1] > 28 && s.p[0][1] < 180;
   for (const s of W.streets) {
     if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
@@ -44,11 +49,12 @@ export function buildStreets(W, T, vis, col, inst) {
     if (s.el) for (let i = 0; i < n - 1; i++) { const dn = (p, h) => [p[0], p[1], p[2] + h]; // raised walkway: slab and railings
       for (const g of [vis, col]) { g.quad(dn(L[i], -.4), dn(L[i + 1], -.4), dn(R[i + 1], -.4), dn(R[i], -.4), WALLC, K.PLASTER); for (const [a, b] of [[R[i], R[i + 1]], [L[i + 1], L[i]]]) g.quad(dn(a, -.4), dn(b, -.4), dn(b, 0), dn(a, 0), WALLC, K.PLASTER); }
       for (const E of [L, R]) { const [a, b] = [E[i], E[i + 1]]; col.quad(a, b, dn(b, 1.05), dn(a, 1.05), WALLC, 0); for (const h of [.5, 1]) vis.quad(dn(a, h), dn(b, h), dn(b, h + .045), dn(a, h + .045), IRON, K.PLAIN); for (const h of [a, b]) vis.box(h[0], h[1], h[2], h[2] + 1.04, .05, .05, 0, IRON, K.PLAIN); } }
-    if (!s.br && !s.el && !(s.k === 'steps' && s.w > 4)) for (const p of [0, n - 1]) for (let a = 0; a < 10; a++) { const t = (v) => [P[p][0] + Math.cos(v) * hw, P[p][1] + Math.sin(v) * hw, P[p][2] - .012]; const A = [P[p][0], P[p][1], P[p][2] - .012], B = t((a / 10) * 6.2832), C = t(((a + 1) / 10) * 6.2832); vis.tri(A, B, C, c, k); col.tri(A, B, C, c, k); }
+    if (!s.br && !s.el && !(s.k === 'steps' && s.w > 4)) for (const p of [0, n - 1]) { const z = P[p][2] - .012, q = landing(P[p], hw); for (let a = 1; a < q.length - 1; a++) for (const g of [vis, col]) g.tri([...q[0], z], [...q[a], z], [...q[a + 1], z], c, k); }
     if (s.br) viaduct(P, L, R, T, [vis, col], inst, { ...W.special.rampart, arcade: W.special.arcade }, gate);
     else if (s.k === 'primary' && !s.cov || s.k === 'tertiary') for (const [E, sg] of [[R, 1], [L, -1]]) for (let i = 0; i < n - 1; i++) {
-      if (s.k === 'primary' && sg < 0 && E[i][0] > 100 && E[i][1] > -17 && E[i][1] < 82) continue; const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8 || [.2, .5, .8].some((f) => gate(E[i][0] + (E[i + 1][0] - E[i][0]) * f, E[i][1] + (E[i + 1][1] - E[i][1]) * f, E[i][2]))) continue; // parapet only where the ground drops away
-      parapet(E[i], E[i + 1], [vis, col]);
+      if (s.k === 'primary' && sg < 0 && E[i][0] > 100 && E[i][1] > -17 && E[i][1] < 82) continue; const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8 ) continue; // parapet only where the ground drops away
+      const m = Math.ceil(Math.hypot(E[i + 1][0] - E[i][0], E[i + 1][1] - E[i][1]) / .5), at = (f) => [0, 1, 2].map((h) => E[i][h] + (E[i + 1][h] - E[i][h]) * f); let from = 0; // and in short lengths, so that it stops cleanly at the head of a stair
+      for (let q = 0; q <= m; q++) if (q === m || gate(...at((q + .5) / m))) { if (q > from) parapet(at(from / m), at(q / m), [vis, col]); from = q + 1; }
     }
   }
   for (const r of W.parking) for (const g of [vis, col]) { g.poly(r, [], 3.02, ASPH, K.ASPHALT); r.forEach((a, i) => g.wall(a, r[(i + 1) % r.length], -1.2, 3.02, STONE, K.STONE)); }
@@ -90,7 +96,7 @@ function viaduct(P, L, R, T, G, inst, ramp, gate) {
   for (let t = 1; t < tot; t += 3.3) { const c = out(t, .02), c1 = out(Math.min(tot, t + 3.3), .02), an = Math.atan2(c1[1] - c[1], c1[0] - c[0]), CAP = hex('#26282a'), l = Math.hypot(c1[0] - c[0], c1[1] - c[1]); vis.box(c[0], c[1], c[2], c[2] + .24, .52, .5, an, CAP, K.PLASTER); vis.box(c[0], c[1], c[2] + .24, c[2] + 1.02, .44, .42, an, PALE, K.PLASTER); vis.box(c[0], c[1], c[2] + 1.02, c[2] + 1.14, .58, .56, an, CAP, K.PLASTER);
     const cr = [[-.27, -.26], [.27, -.26], [.27, .26], [-.27, .26]].map(([u, v]) => [c[0] + u * Math.cos(an) - v * Math.sin(an), c[1] + u * Math.sin(an) + v * Math.cos(an), c[2] + 1.14]); cr.forEach((p, i) => vis.tri(p, cr[(i + 1) % 4], [c[0], c[1], c[2] + 1.36], CAP, K.PLASTER));
     for (let u = .4; u < l - .3; u += .17) { const k = u / l, x = c[0] + (c1[0] - c[0]) * k, y = c[1] + (c1[1] - c[1]) * k, z = c[2] + (c1[2] - c[2]) * k, ex = Math.cos(an) * .014, ey = Math.sin(an) * .014; if (gate(x, y, z)) continue; vis.quad([x - ex, y - ey, z + .12], [x + ex, y + ey, z + .12], [x + ex, y + ey, z + .95], [x - ex, y - ey, z + .95], IRON, K.PLAIN); } for (let u = 0; u < l; u += .33) { const q = (t, h) => [0, 1, 2].map((j) => c[j] + (c1[j] - c[j]) * Math.min(1, t / l) + (j === 2 ? h : 0)); if (!gate(...q(u + .16, 0))) for (const h of [.12, .95]) vis.quad(q(u, h), q(u + .33, h), q(u + .33, h + .05), q(u, h + .05), IRON, K.PLAIN); } }
-  for (let i = 0; i < P.length - 1; i++) { const a = L[i], b = L[i + 1]; for (const g of G) if (a[0] > 75 && a[0] < 96 && a[1] < -10 || a[0] < -45) parapet(a, b, [g]); }
+  for (let i = 0; i < P.length - 1; i++) { const a = L[i], b = L[i + 1]; if (!(a[0] > 75 && a[0] < 96 && a[1] < -10 || a[0] < -45)) continue; const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5), at = (f) => [0, 1, 2].map((h) => a[h] + (b[h] - a[h]) * f); for (let q = 0; q < m; q++) if (!gate(...at((q + .5) / m))) parapet(at(q / m), at((q + 1) / m), G); }
 }
 export { IRON, WALLC, STONE, PAVE };
 export const beachKind = (W) => (x, y, z) => (z < 3.6 && z > -4 && (W.beach.some((r) => inRing(x, y, r)) || (z < 1.4 && x > -29 && x < 72 && y < -36 && y > -118)) ? { k: K.SAND, c: hex('#6d6459') } : z < 0 ? { k: K.SAND, c: hex('#6d7a70') } : null);
