@@ -36,7 +36,10 @@ export function buildStreets(W, T, vis, col, inst) {
           vis.quad(a, b, d, e, PAVE, K.STEP); if (dz > 0) vis.wall(e, a, zp, z, PAVE, K.STEP); else vis.wall(b, d, zp, z, PAVE, K.STEP); vis.wall(a, b, zp - .4, z, STONE, K.STONE); vis.wall(d, e, zp - .4, z, STONE, K.STONE); }
       } else { vis.quad(R[i], R[i + 1], L[i + 1], L[i], c, k); if (!s.br) { const lo = Math.min(P[i][2], P[i + 1][2]); vis.wall(R[i], R[i + 1], lo - .7, lo, STONE, K.STONE); vis.wall(L[i + 1], L[i], lo - .7, lo, STONE, K.STONE); } }
     }
-    if (!s.br) for (const p of [0, n - 1]) for (let a = 0; a < 10; a++) { const t = (v) => [P[p][0] + Math.cos(v) * hw, P[p][1] + Math.sin(v) * hw, P[p][2] - .012]; const A = [P[p][0], P[p][1], P[p][2] - .012], B = t((a / 10) * 6.2832), C = t(((a + 1) / 10) * 6.2832); vis.tri(A, B, C, c, k); col.tri(A, B, C, c, k); }
+    if (s.el) for (let i = 0; i < n - 1; i++) { const dn = (p, h) => [p[0], p[1], p[2] + h]; // raised walkway: slab and railings
+      for (const g of [vis, col]) { g.quad(dn(L[i], -.4), dn(L[i + 1], -.4), dn(R[i + 1], -.4), dn(R[i], -.4), WALLC, K.PLASTER); for (const [a, b] of [[R[i], R[i + 1]], [L[i + 1], L[i]]]) g.quad(dn(a, -.4), dn(b, -.4), dn(b, 0), dn(a, 0), WALLC, K.PLASTER); }
+      for (const E of [L, R]) { const [a, b] = [E[i], E[i + 1]]; col.quad(a, b, dn(b, 1.05), dn(a, 1.05), WALLC, 0); for (const h of [.5, 1]) vis.quad(dn(a, h), dn(b, h), dn(b, h + .045), dn(a, h + .045), IRON, K.PLAIN); for (const h of [a, b]) vis.box(h[0], h[1], h[2], h[2] + 1.04, .05, .05, 0, IRON, K.PLAIN); } }
+    if (!s.br && !s.el) for (const p of [0, n - 1]) for (let a = 0; a < 10; a++) { const t = (v) => [P[p][0] + Math.cos(v) * hw, P[p][1] + Math.sin(v) * hw, P[p][2] - .012]; const A = [P[p][0], P[p][1], P[p][2] - .012], B = t((a / 10) * 6.2832), C = t(((a + 1) / 10) * 6.2832); vis.tri(A, B, C, c, k); col.tri(A, B, C, c, k); }
     if (s.br) viaduct(P, L, R, T, [vis, col], inst);
     else if (s.k === 'primary' && !s.cov || s.k === 'tertiary') for (const [E, sg] of [[R, 1], [L, -1]]) for (let i = 0; i < n - 1; i++) {
       const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8) continue; // parapet only where the ground drops away
@@ -44,7 +47,7 @@ export function buildStreets(W, T, vis, col, inst) {
     }
   }
   for (const r of W.parking) for (const g of [vis, col]) { g.poly(r, [], 3.02, ASPH, K.ASPHALT); r.forEach((a, i) => g.wall(a, r[(i + 1) % r.length], .2, 3.02, STONE, K.STONE)); }
-  const pz = W.piazza; for (const g of [vis, col]) g.poly(pz, [], 4.62, hex('#6b6864'), K.COBBLE);
+  const pz = W.piazza; for (const g of [vis, col]) g.poly(pz, [], 4.62, hex('#6b6864'), K.SCALLOP);
   pz.forEach((a, i) => vis.wall(a, pz[(i + 1) % pz.length], 3.6, 4.62, STONE, K.STONE));
 }
 function parapet(a, b, G) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) return; const nx = (-dy / l) * .16, ny = (dx / l) * .16, z0 = Math.min(a[2], b[2]) - .3, h = .95; const p = (q, s) => [q[0] + nx * s, q[1] + ny * s, q[2] + h];
@@ -54,7 +57,7 @@ function parapet(a, b, G) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.h
 function viaduct(P, L, R, T, G, inst) {
   const [vis] = G, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const at = (A, t) => { let i = 0; while (i < cum.length - 2 && cum[i + 1] < t) i++; const f = clamp((t - cum[i]) / (cum[i + 1] - cum[i] || 1)); return [0, 1, 2].map((k) => A[i][k] + (A[i + 1][k] - A[i][k]) * f); };
-  let phase = 0; P.forEach((p, i) => { if (Math.abs(p[0] + 7) < Math.abs(P[phase][0] + 7)) phase = i; }); phase = cum[phase]; // one opening is centred on Via dei Dogi, where the piazza meets the beach
+  let phase = 0; for (let i = 0; i < P.length - 1; i++) if (P[i][0] <= -7.3 && P[i + 1][0] > -7.3) phase = cum[i] + (cum[i + 1] - cum[i]) * (-7.3 - P[i][0]) / (P[i + 1][0] - P[i][0]); // one opening is centred on Via dei Dogi, where the piazza meets the beach
   const SP = 8.1, OPEN = 6.5, r = OPEN / 2, tot = cum.at(-1), lowAt = (t) => Math.min(...[L, R].map((A) => { const q = at(A, t); return T.height(q[0], q[1]); }));
   const kinds = new Map(), kind = (k) => { if (!kinds.has(k)) { const t = clamp(phase + k * SP, 0, tot), c = at(P, t), h = c[2] - Math.min(T.height(...at(R, t)), T.height(...at(P, t))); let v = 0; if (h > 6.2 && t > 4 && t < tot - 4) { if (c[0] < 63 && c[0] > -48) v = Math.abs(k) < .5 || k === 2 || k === 7 ? 2 : 1; else if (c[0] > 63 && c[1] < 20 && k % 2 === 0) v = 1; } kinds.set(k, v); } return kinds.get(k); };
   const soffit = (t) => { const k = Math.round((t - phase) / SP), u = t - phase - k * SP; if (Math.abs(u) >= r || !kind(k)) return null; const c = at(P, clamp(phase + k * SP, 0, tot)); return c[2] - 1.25 - r + Math.sqrt(r * r - u * u); };

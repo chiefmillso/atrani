@@ -113,13 +113,26 @@ tunnel = min((s for s in segs if s['cov'] and s['name'] == 'Via dei Dogi'), key=
 def ramp(s, i, j):
     c = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; z[s['n'][i:j + 1]] = np.interp(c[i:j + 1], [c[i], c[j]], [z[s['n'][i]], z[s['n'][j]]])
 ramp(tunnel, 0, len(tunnel['n']) - 1); tunnel['w'] = 4.7
+for s in segs:   # level the beach end with the car park so a car can roll straight out
+    if s['cls'] == 'tertiary' and not s['bridge'] and np.mean(s['pts'][:, 1]) > -56: z[s['n']] = 3.06
+beachway = min((s for s in segs if s['cov'] and s['name'] == 'Via dei Dogi'), key=lambda s: LineString(s['pts']).distance(Point(-6.6, -9))); beachway['w'] = 4.7   # passage under the piazza's south range
+for s in segs:
+    if s['name'] == 'Via dei Dogi' and s is not beachway and -22 < np.mean(s['pts'][:, 1]) < -13: lower = s
+j = int(np.argmin(beachway['pts'][:, 1])); z[beachway['n'][j]] = 3.65; ramp(beachway, 0, len(beachway['n']) - 1); z[lower['n'][int(np.argmin(lower['pts'][:, 1]))]] = 3.06; ramp(lower, 0, len(lower['n']) - 1)
 for s in segs:
     if s['name'] == 'Vicolo Montone': q = np.asarray(s['pts']); ramp(s, *sorted((int(np.argmin(np.hypot(*(q - k).T))) for k in ([-26.2, 26.2], [-9.4, 22.4]))))
 for s in segs: s['z'] = z[s['n']]
 print('streets', len(segs), 'steepest', sorted([(round(float(np.max(np.abs(np.diff(s['z'])) / np.maximum(.4, np.hypot(*np.diff(s['pts'], axis=0).T)))), 2), s['cls'], s['name']) for s in segs if len(s['pts']) > 1 and inner.intersects(s['g'])], reverse=True)[:8])
 
 park = [g for g, p in load('infrastructure') if p.get('class') == 'parking' and g.geom_type == 'Polygon' and box(-60, -80, 40, 5).contains(g.centroid)]
-open_streets = [s for s in segs if not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
+# Walkway from the coast road down to the car park: mapped on layers 3, 2 and 1, so it crosses above Via dei Dogi rather than landing on it
+DECKS = [((-.88, -12.26), 13.4), ((-7.98, -13.66), 9.5), ((-16.05, -14.01), 9.5), ((-17.18, -14.01), 8.8), ((-19.64, -14.04), 8.8), ((-21.53, -17.07), 6.4), ((-21.45, -17.7), 6.4), ((-19.36, -20.94), 3.7)]
+for (a, za), (b, zb) in zip(DECKS, DECKS[1:]):
+    for s in segs:
+        q = np.asarray(s['pts']); e = lambda i, p: np.hypot(*(q[i] - p)) < 1.2
+        if s['cls'] in ('steps', 'footway') and ((e(0, a) and e(-1, b)) or (e(0, b) and e(-1, a))):
+            c = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s['z'] = np.interp(c, [0, c[-1]], [za, zb] if e(0, a) else [zb, za]); s['el'] = 1; print('raised walkway', s['cls'], s['z'].round(1).tolist())
+open_streets = [s for s in segs if not s.get('el') and not s['bridge'] and not (s['cls'] == 'primary' and s['cov'])]
 
 # ---------- terrain grids ----------
 def grid(x0, y0, x1, y1, st):
@@ -165,6 +178,12 @@ for s in open_streets:
 pz = shapely.contains_xy(piazza.buffer(1.5), X, Y); fix[pz] = 4.5
 tl = LineString(tunnel['pts']); tc = np.r_[0, np.cumsum(np.hypot(*np.diff(tunnel['pts'], axis=0).T))]
 m = shapely.dwithin(pts, tl, 5) | shapely.contains_xy(stair_zone.union(church_front).buffer(1), X, Y); fix[m] = np.interp(shapely.line_locate_point(tl, pts[m]), tc, tunnel['z']) - .35
+drive = [s for s in segs if (s['name'] == 'Via dei Dogi' and -22 < np.mean(s['pts'][:, 1]) < -4) or (s['cls'] == 'tertiary' and np.mean(s['pts'][:, 1]) > -45)] if hasattr(segs[0]['pts'], 'shape') else []
+for s in drive:   # keep the ground below the carriageway across its full width
+    dl_ = LineString(s['pts']); dc_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = shapely.dwithin(pts, dl_, s['w'] / 2 + 2.2) & ~sea
+    fix[m] = np.fmin(fix[m], np.interp(shapely.line_locate_point(dl_, pts[m]), dc_, s['z']) - .3)
+print('drive', len(drive))
+m = shapely.contains_xy(Polygon([(-15, -13), (4, -9), (4, -21), (-15, -25)]), X, Y) & ~sea; fix[m] = np.fmin(fix[m], 2.95)   # open ground behind and below the arches at the lane
 beach = unary_union([b.buffer(1) for b in beaches])
 bm = shapely.contains_xy(beach, X, Y) & ~sea; fix[bm & np.isnan(fix)] = np.minimum(2.6, .02 + dl[bm & np.isnan(fix)] * .1)
 coll = [g for g, p in load('building') if name(p).startswith('Collegiata')][0]
@@ -172,6 +191,7 @@ cm = shapely.contains_xy(coll.buffer(-2.4), X, Y) | (shapely.contains_xy(coll.bu
 for g in park: fix[shapely.contains_xy(g.buffer(1), X, Y)] = 2.8
 # the sea road stands proud of the ground: beach level in front of the arcade, open rampart and rocks below the Collegiata
 deck = np.concatenate([s['pts'] for s in segs if s['bridge']]); dz = np.concatenate([s['z'] for s in segs if s['bridge']]); DL = LineString(deck); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(deck, axis=0).T))]; cum_deck = cum
+def arch0(c): i = next(i for i in range(len(deck) - 1) if deck[i, 0] <= -7.3 < deck[i + 1, 0]); return c[i] + (c[i + 1] - c[i]) * (-7.3 - deck[i, 0]) / (deck[i + 1, 0] - deck[i, 0])   # one arch is centred on Via dei Dogi
 PT = shapely.points(X, Y); dd = shapely.distance(DL, PT); fr = np.isnan(fix) & ~sea
 upto = np.argmax(deck[:, 1] > 30); seaward = Polygon([*deck[:upto], (400, 30), (400, -400), (-60, -400)]).buffer(0); shapely.prepare(seaward)
 front = (dd < 11) & shapely.contains_xy(seaward, X, Y)
@@ -254,7 +274,7 @@ def headland(T):
     vol = [gaussian_filter(rng.standard_normal((64, 64, 64)), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]; n3 = lambda k, sc, sz: map_coordinates(vol[k], [(Z / sz) % 64, (Y3 / sc) % 64, (X3 / sc) % 64], order=1, mode='grid-wrap')
     rough = n3(0, 4, 5.5) * .55 + (.5 - np.abs(n3(1, 2.6, 3.6))) * .6 + n3(2, 1.2, 1.4) * .16; act = (foot | west)
     d = (H2[None] - Z) / np.sqrt(1 + s2 ** 2)[None] + rough * gaussian_filter(act.astype(float), 2)[None]
-    SP, OP = 8.1, 6.5; phase = cum[np.argmin(np.abs(deck[:, 0] + 7))]; open_ = np.zeros(xx.shape, bool); sof = np.full(xx.shape, -99.); arches = 0
+    SP, OP = 8.1, 6.5; phase = arch0(cum); open_ = np.zeros(xx.shape, bool); sof = np.full(xx.shape, -99.); arches = 0
     for k_ in range(-20, 30, 2):
         t = phase + k_ * SP
         if not 4 < t < cum[-1] - 4: continue
@@ -349,6 +369,10 @@ for g, p in load('building'):
                 if incore:
                     for s in passages:
                         L = LineString(s['pts'])
+                        if s is beachway:
+                            c0, c1 = np.array(L.coords[0]), np.array(L.coords[-1]); v = (c1 - c0) / np.hypot(*(c1 - c0)); B_ = LineString([c0 - v * 1.2, c1 + v * 1.2]).buffer(2.6, cap_style='flat')
+                            if B_.intersection(cell).area > 1 and cc.y < -4.5: cut.append((B_, 0, 9.15))
+                            continue
                         if L.intersects(cell):
                             cum = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; I = L.intersection(cell)
                             zs = [np.interp(L.project(Point(a)), cum, s['z']) for part in getattr(I, 'geoms', [I]) for a in part.coords]
@@ -359,9 +383,10 @@ for g, p in load('building'):
                     for bf, _, _ in cut: low = low.difference(bf)
                     rec['zc'] = round(zc, 2); rec['top'] = round(max(rec['top'], zc + 3.0), 2)
                     rec['low'] = [rings(r2) for r2 in polys(low)]
-                if cell.distance(piazza) < 9: rec['old'] = 1   # weathered cream and faded pink with green shutters, as photographed
+                if cell.distance(piazza) < 9: rec['old'] = 2 if box(-6, -14, 20, 3).contains(cc) or (box(-19, -14, 0, -3).contains(cc)) else 1   # weathered cream and faded pink with green shutters, as photographed
                 rec['r'] = rings(cell); out.append(rec)
                 if town: walls.append((cell, rec))
+special['beachway'] = dict(road=[[round(float(v), 2) for v in (*a, b)] for a, b in zip(beachway['pts'], beachway['z'])])
 print('building cells', len(out), 'with passages', sum('zc' in o for o in out), 'special', list(special))
 
 # ---------- lamps ----------
@@ -390,11 +415,15 @@ for x, y in np.array([(6, 13), (24, 16), (12, -2), (28, 2), (2, 4)]):   # piazza
     i = tree.nearest(Point(x, y)); w = nearest_points(walls[i][0].exterior, Point(x, y))[0]; dv = np.array([x - w.x, y - w.y]); dv /= np.hypot(*dv) + 1e-6
     if not any(piazza.contains(Point(w.x + dv[0] * k, w.y + dv[1] * k)) for k in (.75, 1.5)): continue
     lamps.append([w.x + dv[0] * .75, w.y + dv[1] * .75, 9.0, *dv, 0])
-ph = cum_deck[np.argmin(np.abs(deck[:, 0] + 7))]   # sconces on the arcade piers, facing the beach
+ph = arch0(cum_deck)   # sconces on the arcade piers, facing the beach
 for k_ in range(-6, 12):
     t = ph + (k_ + .5) * 8.1; q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
     if -45 < q.x < 62: e = np.array([q.x, q.y]) + o * 3.62; lamps.append([*e, max(3.0, float(ground(*e)[0])) + 4.2, *o, 4])
-for x, y in [(-14, -30), (4, -33), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
+for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
+bl = LineString(beachway['pts']); lamps = [l for l in lamps if not (l[5] == 2 and bl.distance(Point(l[:2])) < 2)]   # the passage is lit by uplights at the foot of its walls
+for t in (1.6, 4.4, 7.2):
+    q, q1 = bl.interpolate(t), bl.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]) / .3; zz = float(np.interp(q.y, *zip(*sorted((float(a[1]), float(b)) for a, b in zip(beachway['pts'], beachway['z'])))))
+    for sg in (-1, 1): o = np.array([d[1], -d[0]]) * sg; lamps.append([q.x + o[0] * 2.12, q.y + o[1] * 2.12, zz + .12, *o, 5])
 lamps = [[round(float(v), 2) for v in l] for l in lamps]
 print('lamps', len(lamps))
 
@@ -409,7 +438,7 @@ rnd = random.Random(7); lemons = []
 for g, p in load('land_use'):
     if p.get('class') in ('orchard', 'garden', 'vineyard') and g.intersects(core):
         lemons += [[round(a, 1), round(b_, 1)] for a, b_ in inside(g.intersection(core), 4.2, rnd)]
-occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park] + [Polygon(v['ring']).buffer(2) for v in special.values()])
+occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
 for a, b_ in inside(core, 5.2, rnd, .5):
@@ -425,7 +454,7 @@ breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 
 S = [dict(p=[[round(float(a), 2), round(float(b_), 2), round(float(c), 2)] for (a, b_), c in zip(s['pts'], s['z'])], w=s['w'], k=s['cls'], n=s['name'],
-          cov=int(s['cov']), br=int(s['bridge'])) for s in segs]
+          cov=int(s['cov']), br=int(s['bridge']), **({'el': 1} if s.get('el') else {})) for s in segs]
 cb = ocean.intersection(core).boundary; sr = [[round(q.x + rnd.uniform(-1.5, 1.5), 1), round(q.y + rnd.uniform(-1.5, 1.5), 1), round(rnd.uniform(.5, 1.5), 2)] for g in getattr(cb, 'geoms', [cb]) for t in np.arange(0, g.length, 1.1) for q in [g.interpolate(t)] if 60 < q.x < 150 and q.y < 60 and not beach.buffer(2).contains(q) and rnd.random() < .75]
 W = dict(origin=[LON0, LAT0], terrain=terr, rock=rock, ledge=[[round(float(v), 1) for v in l] for l in ledge], buildings=out, special=special, streets=S, lamps=lamps, lemons=lemons, bush=bush, breakwaters=breakw, groynes=groynes, searocks=sr, fountain=fount, parking=[ring(g.exterior) for g in park],
          piazza=ring(piazza.exterior), beach=[ring(b.exterior) for b in beaches])

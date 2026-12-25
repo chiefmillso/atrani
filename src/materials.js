@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -28,7 +28,7 @@ export const shared = {
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
   const n = lamps.length, d = new Float32Array(n * 2 * 4);
-  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8][l[5]], 0], (n + i) * 4); });
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8, 3.2][l[5]], 0], (n + i) * 4); });
   const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
   const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -55,8 +55,8 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     vec4 ids = texelFetch(uLampGrid, ivec2(c.x*2+k/4,c.y),0); int m = k - (k/4)*4; float id = m==0?ids.x:m==1?ids.y:m==2?ids.z:ids.w; if (id<0.) break;
     vec4 a = texelFetch(uLampTex, ivec2(int(id),0),0), b = texelFetch(uLampTex, ivec2(int(id),1),0);
     vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
-    float front = a.w > .5 && a.w < 3.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
-    float down = mix(.25,1.,smoothstep(-.35,.5,L.y));
+    float front = (a.w > .5 && a.w < 3.5) || a.w > 4.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
+    float down = a.w > 4.5 ? 1. : mix(.25,1.,smoothstep(-.35,.5,L.y));
     float at = b.z*front*down/(d2+.8)*max(0.,1.-d2/1150.);
     vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.70,.37) : vec3(1.,.65,.31);
     float nl = max(0.,dot(N,L)*.85+.15);
@@ -86,6 +86,15 @@ else if (kd==6) {
 else if (kd==9) { base = vec3(.155,.13,.107); base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
 else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
 else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
+else if (kd==14) { // piazza: dark setts, white fish-scale arcs and an eight-pointed star
+  float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); base = vec3(.135,.112,.108)*mix(.5,1.,cb)*mix(.75,1.3,id)*mix(.75,1.2,nB.r); float white = 0.;
+  vec2 dir = vec2(.84,.54), p = vec2(dot(m,vec2(-dir.y,dir.x)), -dot(m,dir))/1.35; float r0 = ceil(p.y/.5)+1.;
+  for (int j=0;j<4;j++) { float r = r0-float(j); float cx = floor(p.x - .5*mod(r,2.) + .5) + .5*mod(r,2.); float d = length(p-vec2(cx,r*.5)); if (d<.5) { white = smoothstep(.448,.462,d); break; } }
+  vec2 s = m-vec2(4.,3.2); float R = length(s); if (R<2.6) { white = smoothstep(2.5,2.52,R); float a = atan(s.y,s.x)+.5; for (int k=0;k<2;k++) { float L = k==0?2.35:1.35, b = abs(mod(a+float(k)*.7854+.7854,1.5708)-.7854); vec2 q = R*vec2(cos(b),sin(b)); white = max(white, 1.-smoothstep(-.012,.012, q.y-.3*(1.-q.x/L)*smoothstep(-.1,.25,q.x))); } }
+  base = mix(base, vec3(.62,.61,.58)*mix(.7,1.,cb)*mix(.85,1.1,nB.g), white); sBump = cb*.01; sRough = mix(.9,.55,cb*nB.g); }
+else if (kd==15) { // beach passage: courses follow the vault; on the faces the bricks stand radially round the arch
+  float t = (WP.z-4.73)/8.73; vec2 c = vec2(-6.33-.63*t, 6.55-.79*t), v = vec2(WP.x,WP.y)-c; float an = atan(v.y,v.x)*2.4, rr = length(v); float b = abs(wn.z)>.7 ? brick(vec2(rr*1.0001,an), vec2(.24,.075), .011, id) : brick(vec2(WP.z,an), vec2(.27,.078), .011, id);
+  base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
