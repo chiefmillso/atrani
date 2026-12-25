@@ -18,5 +18,6 @@ export const NOTES = [
   { at: [-267, 1], r: 45, title: 'Torre dello Ziro', text: 'A round watchtower on the ridge between Atrani and Amalfi, with a view over both towns.' },
   { at: [-239, 81], r: 26, title: 'Santa Maria del Bando', text: 'A small white church set against the cliff below the Torre dello Ziro, reached by a long climb of steps.' },
   { at: [6, -58], r: 13, title: 'The Dragone', text: 'The little river that shaped the valley runs hidden beneath the main street and the car park, and comes out here between two banks of boulders to reach the sea.' },
+  { at: [78.5, -44], r: 11, title: "The sailors' anchor", text: 'A rusted ship\'s anchor stands upright on the rock beside the platform, a monument to the sailors of Atrani.' },
   { at: [-28, 62], r: 16, title: 'Via dei Dogi', text: 'The one broad street in town follows the course of the buried stream uphill. Covered stairways climb away from it on both sides.' },
 ];

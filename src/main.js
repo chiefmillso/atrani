@@ -29,6 +29,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.AgXToneMapping; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 15000); scene.fog = new THREE.FogExp2(0xffffff, 1e-4); camera.rotation.order = 'YXZ';
 const sun = new THREE.DirectionalLight(); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -270, right: 270, top: 230, bottom: -230, near: 50, far: 1500 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .22; scene.add(sun, sun.target); sun.target.position.set(-30, 20, 0);
+const fill = new THREE.HemisphereLight('#efe6d8', '#bfa88a', 0); scene.add(fill); // light bounced off pale walls and paving
 const sky = new Sky(); scene.add(sky.mesh); const pm = new THREE.PMREMGenerator(renderer); let envRT;
 
 const base = import.meta.env.BASE_URL, get = async (u) => { const r = await fetch(base + u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; };
@@ -59,7 +60,7 @@ const glow = (() => { const p = [], k = []; for (const l of W.lamps) { if (l[5] 
 
 const ocean = new Ocean(T, W.special.river, cfg.refl); ocean.u.uNoise.value = shared.uNoise.value; scene.add(ocean.mesh);
 const boatMat = makeMaterial({ roughness: .45 }, { lamps: 4, surface: false }); boatMat.side = THREE.DoubleSide; const boat = new Boat(boatMat, T); scene.add(boat.mesh);
-const moored = [[30, -92, .4], [52, -74, 1.9], [74, -96, 2.6], [22, -112, .9], [92, -70, -.4]].map(([x, y, h], i) => { const b = new Boat(boatMat, T); b.x = x; b.z = -y; b.h = h; b.mesh.position.set(x, 0, -y); scene.add(b.mesh); return b; }); await progress(88);
+const moored = [[30, -92, .4], [52, -74, 1.9], [74, -96, 2.6], [22, -112, .9], [92, -70, -.4], [-38, -168, 1.2], [-46, -176, 1.3], [-52, -186, 1.1], [-12, -164, 1.3], [2, -160, 1.4], [16, -156, 1.2], [-58, -197, 1.2], [30, -152, 1.3]].map(([x, y, h], i) => { const b = new Boat(boatMat, T); b.x = x; b.z = -y; b.h = h; b.mesh.position.set(x, 0, -y); scene.add(b.mesh); return b; }); await progress(88);
 const rockCol = rock.geometry.toNonIndexed(); const colGeo = mergeGeometries([col.geometry(), rockCol]); const walker = new Walker(colGeo, T), sound = new Ambience(); await progress(96);
 
 // ---- post ----
@@ -72,7 +73,7 @@ let lastHour = -9;
 function applyTime(force) {
   if (!force && Math.abs(S.hour - lastHour) < .02) return; lastHour = S.hour; const d = sunDirection(S.hour), el = Math.asin(d.y) * 57.3, A = atmosphere(el); sky.update(d, A);
   const night = A.night, moon = sky.u.uMoon.value; const useMoon = el < -5; sun.position.copy(useMoon ? moon : d).multiplyScalar(700).add(sun.target.position); if (!useMoon && d.y < .03) sun.position.y = sun.target.position.y + 21; sun.color.copy(useMoon ? new THREE.Color('#9db4e0') : A.sun); sun.intensity = useMoon ? .16 * smooth(-5, -11, el) : A.sunI;
-  scene.environmentIntensity = A.amb; const old = envRT; envRT = pm.fromScene(sky.envScene, 0, .1, 10); scene.environment = envRT.texture; old?.dispose();
+  scene.environmentIntensity = A.amb * .78; fill.intensity = .5 * smooth(-4, 12, el); const old = envRT; envRT = pm.fromScene(sky.envScene, 0, .1, 10); scene.environment = envRT.texture; old?.dispose();
   scene.fog.color.copy(A.horizon).lerp(A.zenith, .25); scene.fog.density = 1.05e-4; ocean.u.uFogC.value.copy(scene.fog.color); ocean.u.uFogD.value = 1.05e-4; ocean.u.uSun.value.copy(useMoon ? moon : d).normalize(); ocean.u.uSunC.value.copy(sun.color).multiplyScalar(useMoon ? .12 : A.sunI); ocean.u.uAmb.value = THREE.MathUtils.lerp(clamp(.18 + el / 26, .1, 1), .035, night);
   shared.uNight.value = night; shared.uLampOn.value = S.hour > 12 ? smooth(2.5, -1.5, el) : smooth(-1, -4.5, el); renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 1.9, night) * (1 + .85 * Math.exp(-(((el + 1) / 5) ** 2))); bloom.strength = .08 + night * .07; bloom.threshold = 1.9 - night * .9; renderer.shadowMap.needsUpdate = true;
   const h = Math.floor(S.hour % 24), m = Math.floor((S.hour % 1) * 60); $('#clock').value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; $('#hour').value = S.hour;
