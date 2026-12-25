@@ -62,8 +62,8 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
     float front = (a.w > .5 && a.w < 3.5) || a.w > 4.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
     float down = a.w > 4.5 ? 1. : mix(.12,1.,smoothstep(-.3,.55,L.y));
-    float at = b.z*front*down/(d2+.8)*pow(max(0.,1.-d2/520.),2.);
-    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.60,.24) : vec3(1.,.55,.20);
+    float at = b.z*front*down/(d2+3.2)*pow(max(0.,1.-d2/520.),2.);
+    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.50,.13) : vec3(1.,.46,.10);
     float nl = max(0.,dot(N,L)*.85+.15);
     sum += col*at*nl*1.3; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
   }
@@ -115,6 +115,7 @@ else if (kd==6) {
   float runs = smoothstep(.53,.68,v2.a*.5+v1.a*.5)*steep; rock = mix(rock, vec3(.085,.082,.078), runs*mix(.45,.85,v3)); float rib = 1.-abs(v2.r*2.-1.), crk = smoothstep(.90,.995,1.-abs(v2.g*2.-1.))*steep*smoothstep(.42,.6,nB.g); rock *= mix(1.,.62,crk*(1.-far6*.5)); rock = mix(rock*vec3(.74,.68,.60), rock, hi6);
   rock *= mix(.80,1.16,v3)*mix(.80,1.12,nC.r)*mix(.90,1.08,cj); rock *= mix(mix(.78,1.,ck1),1.,smoothstep(60.,240.,dc)*.9)*mix(mix(.58,1.,ck2),.90,far6)*mix(.86,1.12,ci); rock *= mix(.20,1.12,smoothstep(.20,.78,cavi)); rock *= mix(.5,1.,smoothstep(-.55,.05,wn.y))*.92;
   vec3 green = mix(vec3(.018,.034,.010), vec3(.066,.098,.026), nB.r); green = mix(green, vec3(.17,.16,.065), smoothstep(.62,.92,nA.g)*.45); green *= mix(.55,1.2,nC.g); { float fd = smoothstep(300.,1500.,distance(cameraPosition,WP)); vec4 nE = texture2D(uNoise,WP.xz*.0011); green = mix(green, mix(vec3(.020,.036,.013),vec3(.088,.100,.040),smoothstep(.35,.8,nD.r*.3+nE.g*.3+nB.r*.4)), fd*.85); }
+  green *= 1.+1.9*uLampOn*(1.-uNight*uNight); // the eye still finds the green in the half-light
   float cid, crn = cobble(WP.xz*.30+nB.rg*1.3,cid); crn *= smoothstep(1400.,500.,dc); float ck = smoothstep(18.,60.,dc); green *= mix(1.,mix(.42,1.28,crn)*mix(.72,1.3,cid),ck); // crowns packed side by side
   float g = smoothstep(.62,.42, sl + (nB.g-.5)*.62 + (nA.b-.5)*.42 - smoothstep(3.,14.,sFar)*0.) * smoothstep(9.,19.,WP.y+nB.r*5.);
   { float crack = 1.-smoothstep(.25,.75,cavi), cl6 = smoothstep(.47,.60,nA.r*.55+nB.b*.45), lf = smoothstep(.40,.60,nC.g*.6+nB.r*.4); float sc = clamp(cl6*(.75+crack)*smoothstep(1.12,.6,sl)+crack*.6*smoothstep(.46,.6,nB.g),0.,1.)*lf*smoothstep(8.,20.,WP.y); g = max(g, sc*.92*(1.-vf6)); }
@@ -158,12 +159,12 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'}; vTop = ${surface ? 'aTop' : '99.'};${wind ? ' transformed.x += sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*.03*transformed.y;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\n' : ''}${PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : (wind ? 'float sRough = roughness, sBump = 0.; { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g); }' : 'float sRough = roughness, sBump = 0.;')}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : (wind ? 'float sRough = roughness, sBump = 0.; { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g)*(1.+1.3*uLampOn*(1.-uNight*uNight)); }' : 'float sRough = roughness, sBump = 0.;')}`)
       .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - sign(det)*((fade*hx+dFdx(sBig))*r1+(fade*hy+dFdy(sBig))*r2)); }` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
-          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight)) * mix(vec3(1.12,1.05,.95), vec3(1.), uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
+          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight*uNight)) * mix(mix(vec3(1.12,1.05,.95), vec3(.95,1.02,1.07), uLampOn), vec3(1.), uNight*uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix);
           { vec2 od = vec2(wN.x,-wN.z)/uOccBox.zw; vec3 bn = textureLod(uBounce, oq+od*2.6, 2.4).rgb*.6+textureLod(uBounce, oq+od*8., 4.).rgb*.4; vec2 gq = (vec2(vWPos.x,-vWPos.z)-uGndBox.xy)/uGndBox.zw; float up = max(0.,vWPos.y-texture2D(uGnd,gq).r);
             reflectedLight.indirectDiffuse += diffuseColor.rgb*min(bn,vec3(2.))*(.53-.45*wN.y)*mix(.28,1.,exp(-up*.07))*inb*tunl*.95; }

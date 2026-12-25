@@ -73,7 +73,7 @@ function viaduct(P, L, R, T, G, inst, ramp, gate) {
   for (const [k, [ax, ay, r, thru]] of ramp.arcade.entries()) { const t = nearest([ax, ay]); if (t < 4 || t > tot - 4 || t + r + 1.2 > BIG[0].t - BIG[0].r) continue; const c = at(P, t), h = c[2] - Math.min(T.height(...at(R, t)), T.height(...at(P, t))); if (h > 6.2 && c[0] < 63 && c[0] > -48) AR.push({ t, r, k, v: thru ? 2 : 1 }); }
   AR.push(...BIG); const arch = (t) => AR.find((q) => Math.abs(t - q.t) < q.r);
   const soffit = (t) => { const q = arch(t); if (!q) return null; const c = at(P, q.t), u = t - q.t; return c[2] - 1.25 - q.r + Math.sqrt(q.r * q.r - u * u); };
-  const RUB = hex('#81766a'), RING = hex('#a5785a'), RED = hex('#a4583a'), PALE = hex('#c9c3b6'), WASH = hex('#e9e5db'), dt = .25; let prev = null;
+  const RUB = hex('#81766a'), RING = hex('#a5785a'), RED = hex('#8f6650'), PALE = hex('#c9c3b6'), WASH = hex('#e9e5db'), dt = .25; let prev = null;
   const out = (t, d) => { const q = at(R, t), c = at(P, t), l = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1; return [q[0] + (q[0] - c[0]) / l * d, q[1] + (q[1] - c[1]) / l * d, q[2]]; };
   const stops = []; for (let t = 0; t < tot; t += dt) stops.push(t); for (const q of AR) for (const e of [-q.r, q.r]) stops.push(q.t + e); stops.sort((x, y) => x - y); stops.push(tot);
   for (let i = 0; i < stops.length - 1; i++) {
