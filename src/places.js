@@ -7,7 +7,7 @@ export const PLACES = [
   { id: 'collegiata', name: 'Collegiata terrace', mode: 'walk', at: [97, 25.5, 28], look: [90, 14, 33] },
   { id: 'arch', name: 'The painted passage', mode: 'walk', at: [5.6, 6, 4.7], look: [7.9, -4, 6.4] },
   { id: 'tunnel', name: 'The Amalfi tunnel', mode: 'walk', at: [-49, -86, 13.4], look: [-58, -116, 16] },
-  { id: 'carmine', name: 'The Carmine', mode: 'walk', at: [-80.3, 199.4, 79.5], look: [-81, 213, 88] },
+  { id: 'carmine', name: 'The Carmine', mode: 'walk', at: [-80.3, 199.4, 59.5], look: [-81, 213, 68] },
   { id: 'dogi', name: 'Via dei Dogi', mode: 'walk', at: [-12, 52], look: [-40, 78, 18] },
   { id: 'road', name: 'The sea road', mode: 'walk', at: [44, -5.5, 14], look: [95, 0, 32] },
   { id: 'view', name: 'Classic view', mode: 'fly', at: [-62, -88, 27], look: [52, 8, 17] },
