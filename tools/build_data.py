@@ -212,6 +212,11 @@ beach = unary_union([beach, Polygon([(52, -39), (68, -22), (74, -29), (81, -38),
 beaches = [b.union(beach.intersection(box(50, -52, 84, -20))).buffer(.05) if b.intersects(box(50, -45, 72, -25)) else b for b in beaches]; beaches = [max(getattr(b, 'geoms', [b]), key=lambda g: g.area) for b in beaches]
 m = (X > 61) & (Y < 8) & (dd < 34) & shapely.contains_xy(seaward, X, Y) & ~sea; fix[m] = np.minimum(2.2, .05 + dl[m] * .11)
 m = shapely.contains_xy(quay.buffer(1.2), X, Y); fix[m & ~sea] = 1.9; print('quay', round(quay.area), 'm2')
+# concrete promenade below the lower road at the west end, with boat stores under the road, from aerial photographs
+low_road = next(s for s in open_streets if s['cls'] == 'tertiary' and s['pts'][0][0] < -50); LR = LineString(low_road['pts']); LC = np.r_[0, np.cumsum(np.hypot(*np.diff(low_road['pts'], axis=0).T))]
+WZ = 2.75; west = Polygon([(-38.5, -74.8), (-41.9, -89.5), (-43.8, -100), (-39.8, -111), (-34.9, -120.6), (-33.4, -127.3), (-34.9, -134.4), (-38.5, -143), (-42.5, -146.5), (-37, -152), (-30, -149), (-24.8, -141), (-22.6, -130), (-23, -117), (-26.5, -105), (-29, -94), (-29.6, -75)]).difference(LR.buffer(low_road['w'] / 2 + .1)); west = max(getattr(west, 'geoms', [west]), key=lambda g: g.area)
+m = shapely.contains_xy(west.buffer(.8), X, Y) & ~shapely.contains_xy(LR.buffer(low_road['w'] / 2), X, Y); fix[m] = 1.9; sea = sea & ~m
+wwall = [[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(LR.project(Point(-38.5, -143)), LR.project(Point(-39.4, -78.5)), 1.0)]
 # relax the correction field: exact at fixed cells, decaying to 0 over ~22 m
 ny, nx = H.shape; idx = np.arange(ny * nx).reshape(ny, nx); fx = ~np.isnan(fix)
 k = (ST / 22) ** 2
@@ -228,6 +233,9 @@ free = np.clip(np.where(fx, 0, distance_transform_edt(~fx) * ST) / 14, 0, 1)
 T += free * steep * near * (fbm(X, Y, 26) * 1.8 + np.abs(fbm(X, Y, 8, 3)) * 1.5)
 T[~sea] = np.maximum(T[~sea], .02 + np.minimum(dl[~sea], 8) * .03)
 T[sea] = -np.minimum(.02 + ds[sea] * .12, 24)
+for g, p in load('infrastructure'):   # rubble breakwater: shoals up to just below its crest, so boats run aground on it
+    if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(core):
+        e = np.where(shapely.contains_xy(g, X, Y), 1, -1) * shapely.distance(g.boundary, PT); T = np.where(sea, np.maximum(T, np.minimum(-1.2 + e * .5, .6)), T)
 # the Dragone comes out from under the car park, pools between two boulder banks and slips through the sand bar to the sea (OSM stream line, eased)
 RIVER = [(-.6, -44.8, 3.0), (.9, -48.5, 3.1), (5, -59, 3.3), (9.6, -67, 3.0), (14.5, -72.6, 1.7), (20, -75.6, 1.6), (28, -78.5, 2.6)]
 rl = LineString([p[:2] for p in RIVER]); rc = np.r_[0, np.cumsum(np.hypot(*np.diff([p[:2] for p in RIVER], axis=0).T))]
@@ -278,12 +286,13 @@ def simplify(u, F, keep):
 
 def headland(T):
     '''Natural rock around the Collegiata at 0.5 m: foot of the rampart, masses pushing out of its blind arches, rough ground west of the church.'''
-    h_ = .5; ax, ay, az = np.arange(58, 130.1, h_), np.arange(-50, 34.1, h_), np.arange(-4, 26.1, h_); yy, xx = np.meshgrid(ay, ax, indexing='ij'); P2 = shapely.points(xx, yy)
+    h_ = .5; ax, ay, az = np.arange(58, 136.1, h_), np.arange(-50, 88.1, h_), np.arange(-4, 26.1, h_); yy, xx = np.meshgrid(ay, ax, indexing='ij'); P2 = shapely.points(xx, yy)
     t0 = map_coordinates(T, [(yy + 240) / ST, (xx + 330) / ST], order=1); dk = shapely.distance(DL, P2); st_ = DL.project(P2)
-    off = np.where(shapely.contains_xy(seaward, xx, yy), dk, -dk)   # + seaward
+    off = np.where(shapely.contains_xy(seaward, xx, yy) | ((yy > 26) & (xx > np.interp(yy, deck[-16:, 1], deck[-16:, 0]))), dk, -dk)   # + seaward
     coast = shapely.distance(ocean.intersection(core).boundary, P2) * np.where(shapely.contains_xy(ocean, xx, yy), -1, 1); road = np.interp(st_, cum, dz); dc = shapely.distance(coll, P2); cl = np.minimum(shapely.distance(blds.difference(coll.buffer(1)), P2), shapely.distance(lanes.difference(bridge_line.buffer(.5)), P2))
     tA, tB, tC = (r[0] for r in RAMP); pA, pA2, pB = seaside(tA + 7.6, 5.2), seaside(tA + 12.5, 5.4), seaside(tB - .9, .9)
-    ROCKS = [(*pA, 1.2, 4.9, 3.4, 7.2, -.75), (*pA2, 1, 3.8, 2.4, 3.8, -.6), (*pB, 2.5, 3.6, 3.6, 10.2, -.05), (77.6, -42.3, .6, 6.8, 4.2, 5.8, .35), (72.5, -46.5, 0, 2.6, 2.0, 1.9, .5), (124, 1.5, 1.5, 3.4, 7.5, 6.5, .1)]
+    EAST = [(*seaside(on_y, 3.3 + 1.1 * math.sin(on_y * .37)), 3.2 + math.sin(on_y * 1.7), 5.6 + .9 * math.sin(on_y * .9), 5.6, float(np.interp(on_y, cum, dz)) - 1.6 + 1.6 * math.sin(on_y * .61), math.pi / 2) for on_y in np.arange(on_deck(121.4) + 10, DL.length - 4, 4.3)]
+    ROCKS = EAST + [(*pA, 1.2, 4.9, 3.4, 7.2, -.75), (*pA2, 1, 3.8, 2.4, 3.8, -.6), (*pB, 2.5, 3.6, 3.6, 10.2, -.05), (77.6, -42.3, .6, 6.8, 4.2, 5.8, .35), (72.5, -46.5, 0, 2.6, 2.0, 1.9, .5), (124, 1.5, 1.5, 3.4, 7.5, 6.5, .1)]
     act = np.zeros(xx.shape, bool); H2 = t0 - .9; s2 = np.zeros(xx.shape)
     Z = az[:, None, None] * np.ones_like(xx)[None]; X3 = np.broadcast_to(xx, Z.shape); Y3 = np.broadcast_to(yy, Z.shape)
     vol = [gaussian_filter(rng.standard_normal((64, 64, 64)), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]; n3 = lambda k, sc, sz: map_coordinates(vol[k], [(Z / sz) % 64, (Y3 / sc) % 64, (X3 / sc) % 64], order=1, mode='grid-wrap')
@@ -294,7 +303,7 @@ def headland(T):
         for _ in range(16):   # fracture planes give the block flat, angular faces
             n = rg.normal(size=3); n[2] = abs(n[2]) * .8; n /= np.linalg.norm(n); q = np.maximum(q, ((u / rx)[None] * n[0] + (w / ry)[None] * n[1] + (Z - z) / rz * n[2]) / rg.uniform(.62, .98))
         d = np.maximum(d, 1.15 * min(rx, ry) * (1 - q) + .25 + rough * .62); act |= np.hypot(u / (rx * 1.35), w / (ry * 1.35)) < 1
-    d = np.where(act[None], d, H2[None] - Z)
+    d = np.where((act & (xx > 116) & (yy > 4))[None], np.minimum(d, np.minimum(road - 1.1 + np.sin(st_ * .8) * .5, 40)[None] - Z), d); d = np.where(act[None], d, H2[None] - Z)
     open_ = np.zeros(xx.shape, bool); sof = np.full(xx.shape, -99.); arches = 0
     for t, r in RAMP:
         arches += 1; al = st_ - t; m = np.abs(al) < r - .08; open_ |= m; sof = np.where(m, np.interp(t, cum, dz) - 1.35 - r + np.sqrt(np.maximum(0, r * r - al ** 2)), sof)
@@ -303,9 +312,13 @@ def headland(T):
     used, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); v = v[used]; nn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); flip = nn[:, 2].sum() < 0
     if flip: f = f[:, ::-1]; nn = -nn
     nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = v[f].mean(1); sel = (nn[:, 2] > .75) & (cen[:, 2] > 5) & (np.hypot(cen[:, 0] - pA[0], cen[:, 1] - pA[1]) < 4) & (rng.random(len(f)) < .03)
+    face = (cen[:, 0] > 118) & (cen[:, 1] > 4) & (cen[:, 2] > 3) & (nn[:, 2] > -.1); patch = np.sin(cen[:, 1] * .31 + 1) + np.sin(cen[:, 1] * .13 + cen[:, 2] * .12) > .35; sel |= face & patch & (rng.random(len(f)) < .05); sel |= face & (rng.random(len(f)) < .006)
     T2_ = T
     print('headland', len(v), len(f), 'arches', arches, 'plants', sel.sum()); return np.round(v / .02).astype(int), f, cen[sel], T2_
 hv, hf_, hl, T = headland(T)
+# the sailors' anchor stands on the outcrop between the quay and the spit; seat it on the rock surface as built
+_r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4]; _top = lambda x, y: max(_r[np.hypot(_r[:, 0] - x, _r[:, 1] - y) < .7][:, 2], default=-9); _p = max(_c, key=lambda p: min(p[2], _top(p[0] + 1.62 * math.cos(4), p[1] + 1.62 * math.sin(4)) + .35)); _q = _r[np.hypot(_r[:, 0] - _p[0], _r[:, 1] - _p[1]) < .8]
+special_anchor = [round(float(v), 2) for v in (_p[0], _p[1], np.percentile(_q[_q[:, 2] > _p[2] - 1.2][:, 2], 60))]; print('anchor', special_anchor, 'top', _p[2])
 rock_v, rock_f, hole, ledge = voxel_cliffs(T, X, Y, clear, (X > 60) & (X < 128) & (Y > -48) & (Y < 32))
 rock_v, rock_f = simplify(rock_v, rock_f, .5); hv, hf_ = simplify(hv, hf_, .6)
 rock_f = np.concatenate([rock_f, hf_ + len(rock_v)]); rock_v = np.concatenate([rock_v, hv]); ledge = np.concatenate([ledge, hl])
@@ -363,9 +376,9 @@ for g, p in load('building'):
         if incore:
             q = q.difference(opens).difference(roadclear)
             q = unary_union([r.buffer(-.25).buffer(.25, join_style='mitre') for r in polys(q)])
-        big = box(50, 20, 80, 58).contains(c) and g.area > 400   # the pink palazzo beside the church: only its inland half, about 25 m
+        big = box(50, 20, 80, 58).contains(c) and g.area > 400   # the pink palazzo beside the church: one long front, as photographed
         for r in polys(q):
-            for cell in cells(r, rnd, 400 if big else 190 if town else 420):
+            for cell in cells(r, rnd, 9999 if big else 190 if town else 420):
                 if cell.area < 7: continue
                 cx = np.array(cell.exterior.coords); gz = (ground if incore else ground2)(cx[:, 0], cx[:, 1]); lo, hi = float(gz.min()), float(gz.max())
                 cc = cell.centroid
@@ -377,7 +390,7 @@ for g, p in load('building'):
                 top = min(top, lo + 24) + rnd.uniform(-.3, .5)
                 # stay clear beneath: highway-side buildings rise above the road
                 rec = dict(z0=round(lo - 1.2, 2), g=round(lo, 2), top=round(top, 2), s=rnd.randrange(1 << 16), t=int(town), c=int(incore))
-                if big and cc.y > c.y: rec['pal'] = 1; rec['top'] = round(max(hi + 6, lo + 14.5), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
+                if big: rec['pal'] = 1; rec['top'] = round(max(hi + 5.4, lo + 15), 2); print('palazzo', round(c.x), round(c.y), round(g.area), lo, hi, rec['top'])
                 cut = []
                 if incore:
                     for s in passages:
@@ -460,7 +473,7 @@ for g, p in load('land_use'):
 occupied = unary_union([Polygon(o['r'][0]).buffer(1.2) for o in out if o['c']] + [LineString(s['pts']).buffer(s['w'] / 2 + .8) for s in segs] + [piazza, beach, coll.buffer(3), *park] + [Polygon(v['ring']).buffer(2) for v in special.values() if 'ring' in v])
 shapely.prepare(occupied); lemons = [l for l in lemons if not occupied.contains(Point(l))]
 shapely.prepare(ocean); bush = []
-for a, b_ in inside(core, 5.2, rnd, .5):
+for a, b_ in inside(core, 4.0, rnd, .5):
     if occupied.contains(Point(a, b_)) or ocean.contains(Point(a, b_)): continue
     e = 2; sl = math.hypot(*(ground(a + e, b_) - ground(a - e, b_)), *(ground(a, b_ + e) - ground(a, b_ - e))) / 4
     if hole[int(round((b_ + 240) / ST)), int(round((a + 330) / ST))]: continue
@@ -471,6 +484,7 @@ groynes = [[[round(a, 1), round(b_, 1)] for a, b_ in g.coords] for g, p in load(
 groynes = [[*groynes[0][:2], [8.2, -83.5], [10.5, -90.5]], [*groynes[1], [20.2, -70.2]]]; assert groynes[0][0][0] < groynes[1][0][0]; special['river'] = [list(p) for p in RIVER]
 fount = [[round(g.centroid.x, 1), round(g.centroid.y, 1)] for g, p in load('infrastructure') if p.get('class') == 'fountain' and piazza.buffer(4).contains(g.centroid)]
 print('groynes', groynes, 'fountain', fount, 'parking', [ring(g.exterior) for g in park])
+UC = LR.project(Point(-41, -138)); special['anchor'] = special_anchor; special['westquay'] = dict(ring=ring(west.exterior), z=WZ, wall=wwall, upper=[[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(1, UC + 4, 1.0)])
 breakw = [ring(polys(g)[0].exterior) for g, p in load('infrastructure') if p.get('class') == 'breakwater' and g.geom_type == 'Polygon' and g.intersects(region)]
 print('lemons', len(lemons), 'bush', len(bush), 'breakwaters', len(breakw))
 

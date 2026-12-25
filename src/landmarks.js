@@ -10,10 +10,42 @@ export function buildLandmarks(W, T, vis, col, inst) {
   { const d = W.special.duomo; both((g) => { g.prism(d.ring, d.z - 4, d.z + 15, CREAM, K.PLASTER, hex('#a8623f'), K.TILE); }); vis.box(d.c[0] + 26, d.c[1] + 16, d.z, d.z + 24, 7, 7, .15, WHITE, K.PLASTER); vis.lathe(d.c[0] + 26, d.c[1] + 16, [[2.6, d.z + 24], [2.6, d.z + 29], ...arc(2.6, d.z + 29, 6, 1.4)], 16, MAJG, K.MAJOLICA); }
   { let q = 5; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (const [x, y, r, z] of W.searocks) both((g) => { const c = hex(['#5d574e', '#6e675c', '#4f4a43', '#7b7468'][Math.floor(rnd() * 4)]); if (g === vis) boulder(g, x, y, z ?? .1 + rnd() * .5, r, rnd, c); }); }
   headland(W.special.rampart, vis, both);
-  W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both); for (const r of W.breakwaters) both((g) => rocks(r, g));
+  W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both); for (const r of W.breakwaters) both((g) => rocks(r, g)); westQuay(W.special.westquay, vis, both, T); anchor(W.special.anchor, vis, col);
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) boulder(g, a, b, -2.6 + rnd() * .5, 1.1 + rnd() * .9, rnd, hex(['#7f796e', '#6d685f', '#8c867a'][Math.floor(rnd() * 3)]), K.BLOCK); } }
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) { let e = 1e9; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.min(1, Math.max(0, ((a - p[0]) * dx + (b - p[1]) * dy) / (dx * dx + dy * dy))); e = Math.min(e, Math.hypot(a - p[0] - dx * t, b - p[1] - dy * t)); }); // a ridge about 2.5 m clear of the sea
+      boulder(g, a, b, Math.min(1.7, -1 + e * .62) + (rnd() - .5) * .7, 1.15 + rnd() * .75, rnd, hex(['#c9c0b1', '#b5ab9c', '#d6cec0', '#a69d8f'][Math.floor(rnd() * 4)]), K.BLOCK); } } }
+/** The sailors' monument: a rusted Admiralty-pattern anchor upright on the rock, its stock folded down and leaning towards the sea. */
+function anchor([X, Y, Z], vis, col) {
+  const RUST = hex('#5b3226'), RUSTD = hex('#43261e'), A = 4.0, d = [Math.cos(A), Math.sin(A)], n = [-d[1], d[0]], P = (u, v, h) => [X + d[0] * u + n[0] * v, Y + d[1] * u + n[1] * v, Z + h]; // u runs along the arms, positive to seaward
+  // sweep an elliptical section along a path of [u, v, h, half thickness in the arm plane, half width across it]
+  const sweep = (S, m = 8, c = RUST) => { const R = S.map((s, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], tu = b[0] - a[0], th = b[2] - a[2], l = Math.hypot(tu, th) || 1; return Array.from({ length: m }, (_, k) => { const t = (k + .5) / m * Math.PI * 2; return P(s[0] - th / l * Math.cos(t) * s[3], s[1] + Math.sin(t) * s[4], s[2] + tu / l * Math.cos(t) * s[3]); }); });
+    for (let i = 1; i < R.length; i++) for (let k = 0; k < m; k++) { const j = (k + 1) % m; vis.quad(R[i - 1][k], R[i][k], R[i][j], R[i - 1][j], c, K.WOOD); vis.quad(R[i - 1][j], R[i][j], R[i][k], R[i - 1][k], c, K.WOOD); }
+    for (const r of [R[0], R.at(-1)]) for (let k = 1; k < m - 1; k++) { vis.tri(r[0], r[k], r[k + 1], c, K.WOOD); vis.tri(r[0], r[k + 1], r[k], c, K.WOOD); } };
+  sweep([[0, 0, .05, .2, .15], [0, 0, .5, .17, .13], [0, 0, 2.9, .13, .1], [0, 0, 3.02, .17, .13], [0, 0, 3.3, .16, .12], [0, 0, 3.42, .08, .07]], 4); // shank and head
+  const arm = Array.from({ length: 17 }, (_, i) => { const t = -1 + i / 8, a = Math.abs(t); return [t * 1.5, 0, .1 + 1.0 * a * a * (.75 + .25 * a), .19 - .12 * a, .15 - .07 * a]; }); sweep(arm, 6);
+  for (const s of [-1, 1]) { // broad flukes lying on the inner face of each arm
+    const F = [[.72, .02], [.86, .2], [1.02, .31], [1.18, .33], [1.34, .24], [1.52, .03]], up = (u) => { const a = u / 1.5; return .1 + a * a * (.75 + .25 * a) + .21 - .12 * a; };
+    for (let i = 1; i < F.length; i++) { const [a, b] = [F[i - 1], F[i]], q = (f, e, o) => P(s * f[0], e * f[1], up(f[0]) + o), T4 = [q(a, -1, .04), q(b, -1, .04), q(b, 1, .04), q(a, 1, .04)], B4 = [q(a, -1, -.02), q(b, -1, -.02), q(b, 1, -.02), q(a, 1, -.02)]; for (const [p0, p1, p2, p3] of [T4, B4, [T4[0], T4[1], B4[1], B4[0]], [T4[3], T4[2], B4[2], B4[3]]]) { vis.quad(p0, p1, p2, p3, RUST, K.WOOD); vis.quad(p3, p2, p1, p0, RUST, K.WOOD); } } }
+  // folded stock: bent over at the head, collars half way and near the foot, with a short prop
+  sweep([[.02, .2, 2.95, .07, .07], [.14, .22, 3.06, .08, .08], [.3, .23, 3.0, .085, .085], [.45, .24, 2.72, .09, .09], [1.02, .28, 1.3, .1, .1], [1.62, .32, -.25, .11, .11], [1.81, .33, -.72, .11, .11]], 8);
+  for (const f of [.42, .78, .9]) { const u = .45 + 1.17 * f, h = 2.72 - 2.97 * f, v = .24 + .08 * f; sweep([[u - .02, v, h + .05, .14, .14], [u + .02, v, h - .05, .14, .14]], 8, RUSTD); }
+  sweep([[1.24, .2, .62, .045, .045], [1.52, .2, -.7, .045, .045]], 6, RUSTD);
+  sweep([[-.34, .2, .02, .03, .03], [-.34, .2, .5, .03, .03], [.34, .2, .5, .03, .03], [.34, .2, .02, .03, .03]], 4, RUSTD);
+  col.box(X, Y, Z - .2, Z + 3.3, .5, .5, A, RUST, K.PLAIN); col.box(X, Y, Z - .2, Z + .9, 2.9, .5, A, RUST, K.PLAIN);
+}
+/** Concrete promenade under the lower road at the west end: brick-ringed boat stores in the road wall, railing towards the sea. */
+function westQuay(s, vis, both, T) {
+  const Q = s.ring, z = s.z, CONC = hex('#c2bdb2'), EDGE = hex('#9f998d'), WALL = hex('#a1937d'), P = s.wall, n = P.length;
+  both((g) => { g.poly(Q, [], z, CONC, K.ROOF); Q.forEach((p, i) => g.wall(p, Q[(i + 1) % Q.length], -2, z, EDGE, K.PLASTER)); });
+  const E = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * 2.95, p[1] - (b[0] - a[0]) / l * 2.95, p[2], (b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  // masonry face below the upper bend, with one large blind arch
+  { const U = s.upper, m = U.length, F = U.map((p, i) => { const a = U[Math.max(0, i - 1)], b = U[Math.min(m - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l; return [p[0] - dy * 3, p[1] + dx * 3, p[2], dx, dy]; });
+    for (let i = 1; i < m; i++) both((g) => g.wall(F[i], F[i - 1], Math.min(T.height(F[i][0] - F[i][4] * 2, F[i][1] + F[i][3] * 2), F[i][2] - 1) - 1, Math.min(F[i][2], F[i - 1][2]) + .02, hex('#b3a48b'), K.RUBBLE)); }
+  for (let i = 1; i < n; i++) both((g) => g.wall(E[i - 1], E[i], z - .6, Math.min(E[i - 1][2], E[i][2]) + .02, WALL, K.RUBBLE));
+  for (let i = 3; i < n - 3; i += 5) { const e = E[i], h = e[2] - z - .3; if (h < 1.3) continue; const r = Math.min(1.75, h * .92), sp = z + h - r, N = 10, at = (u, v, d) => [e[0] + e[3] * u + e[4] * d, e[1] + e[4] * u - e[3] * d, v]; for (const [R0, R1, c, k, d] of [[0, r, hex('#2c2723'), K.PLAIN, .05], [r, r + .3, hex('#9a5f42'), K.BRICK, .07]]) for (let j = 0; j < N; j++) { const p = Math.PI * j / N, q = Math.PI * (j + 1) / N; vis.quad(at(Math.cos(p) * R0, sp + Math.sin(p) * R0, d), at(Math.cos(p) * R1, sp + Math.sin(p) * R1, d), at(Math.cos(q) * R1, sp + Math.sin(q) * R1, d), at(Math.cos(q) * R0, sp + Math.sin(q) * R0, d), c, k); } if (sp > z) vis.quad(at(-r, z, .05), at(r, z, .05), at(r, sp, .05), at(-r, sp, .05), hex('#2c2723'), K.PLAIN); }
+  Q.forEach((p, i) => { const q = Q[(i + 1) % Q.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), sea = (o) => o[1] < -96 && !P.some((w) => Math.hypot(w[0] - o[0], w[1] - o[1]) < 4.2); if (!sea(p) || !sea(q) || l < .4) return; const a = Math.atan2(q[1] - p[1], q[0] - p[0]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; for (const h of [.35, .7, 1.05]) vis.box(m[0], m[1], z + h, z + h + .05, l, .05, a, IRON, K.PLAIN); for (let t = 0; t < l; t += 1.8) vis.box(p[0] + (q[0] - p[0]) * t / l, p[1] + (q[1] - p[1]) * t / l, z, z + 1.1, .07, .07, a, IRON, K.PLAIN); both((g) => { if (g !== vis) g.wall(p, q, z, z + 1.1, EDGE, 0); }); });
+}
 
 /** Pale limestone blocks along one bank of the Dragone, stepping down to the water. side: +1 when the river lies to the left of the line. */
 function groyne(l, g, T, side) {
@@ -43,8 +75,8 @@ const PINK = hex('#dd9c8a'), PALEC = hex('#eadfc9'), TILE = hex('#b9623c'), GREE
 function collegiata(s, vis, both, T, inst) {
   const z = 27, B = (x, y, z0, z1, w, d, c, k = K.PLASTER, a = 0) => both((g) => g.box(x, y, z0, z1, w, d, a, c, k)), V = (x, y, z0, z1, w, d, c, k = K.PLASTER, a = 0) => vis.box(x, y, z0, z1, w, d, a, c, k);
   // the four-storey white block it stands on
-  both((g) => g.prism(s.ring, 6, z, hex('#ece6da'), K.PLASTER, hex('#a39c90'), K.COBBLE)); vis.prism(s.ring.map(([x, y]) => [s.c[0] + (x - s.c[0]) * 1.015, s.c[1] + (y - s.c[1]) * 1.015]), z - .35, z + .05, WHITE, K.PLASTER);
-  s.ring.forEach((a, i) => { const e = s.ring[(i + 1) % s.ring.length], dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy); if ((a[1] + e[1]) / 2 > 12 || l < 2.4) return; const nx = dy / l, ny = -dx / l, n = Math.max(1, Math.floor(l / 3)); for (let q = 0; q < n; q++) { const t = (q + .5) / n, x = a[0] + dx * t + nx * .02, y = a[1] + dy * t + ny * .02; for (let f = 0; f < 4; f++) { const zf = 15.6 + f * 2.9; if (T.height(x + nx, y + ny) > zf - .5) continue; const h = Math.abs(Math.sin(x * 12.9 + y * 7.7 + f * 31)); inst[f === 1 || f === 2 ? (h < .75 ? 'window' : 'small') : 'small'].push([x, y, zf + .7, Math.atan2(nx, -ny), null, h]); } } });
+  both((g) => g.prism(s.ring, 6, z, hex('#cdc5b5'), K.PLASTER, hex('#a39c90'), K.COBBLE)); vis.prism(s.ring.map(([x, y]) => [s.c[0] + (x - s.c[0]) * 1.015, s.c[1] + (y - s.c[1]) * 1.015]), z - .35, z + .05, WHITE, K.PLASTER);
+  s.ring.forEach((a, i) => { const e = s.ring[(i + 1) % s.ring.length], dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy); if ((a[1] + e[1]) / 2 > 12 || l < 2.4) return; const nx = dy / l, ny = -dx / l, n = Math.max(1, Math.floor(l / 3)); for (let q = 0; q < n; q++) { const t = (q + .5) / n, x = a[0] + dx * t + nx * .02, y = a[1] + dy * t + ny * .02; for (let f = 0; f < 4; f++) { const zf = 15.6 + f * 2.9; if (T.height(x + nx, y + ny) > zf - .5) continue; const h = Math.abs(Math.sin(x * 12.9 + y * 7.7 + f * 31)), G = new THREE.Color('#24483a'), an = Math.atan2(nx, -ny); if (h < .34) continue; if (h > .78) inst.small.push([x, y, zf + .7 + h, an, null, h]); else if (h > .6) inst.closed.push([x, y, zf + .5, an, G, 0]); else { inst.window.push([x, y, zf + .5, an, null, h]); if (h > .45) inst.shutters.push([x, y, zf + .5, an, G, 0]); } } } });
   const cx = 90; // nave with clerestory, low aisles under raking buttresses
   B(cx, 5, z, z + 10.6, 12.5, 20, PINK); B(cx - 9, 5, z, z + 5.4, 6, 20, PINK); B(cx + 8.6, 4, z, z + 5.4, 5.4, 18, PINK);
   const roof = (a, b, c, d) => vis.quad(a, b, c, d, TILE, K.TILE);
@@ -80,15 +112,15 @@ function facade(g, cx, y, z) {
   f(0, .02, z + 9.63, z + 12.04, 1.5, .1, hex('#cfc7b6')); f(0, .12, z + 9.72, z + 11.35, .55, .3, WHITE); f(0, .12, z + 12.04, z + 12.38, 2.1, .4, WHITE); f(0, .1, z + 5.5, z + 7.05, 1.5, .4, hex('#ddd6c8'));
 }
 function tower(vis, both, x, y, z) {
-  const BR = hex('#7c5638'), PAN = hex('#e3dccb'), DK = hex('#5e4130'), S = (z0, z1, w, c, k = K.STONE) => vis.box(x, y, z0, z1, w, w, 0, c, k);
+  const BR = hex('#5f4b3c'), PAN = hex('#e3dccb'), DK = hex('#523f33'), S = (z0, z1, w, c, k = K.STONE) => vis.box(x, y, z0, z1, w, w, 0, c, k);
   both((g) => g.box(x, y, z - 14, z + 19.5, 5.4, 5.4, 0, PAN, K.PLASTER));
   const corners = (z0, z1, w) => { for (const a of [-1, 1]) for (const b of [-1, 1]) vis.box(x + a * (w / 2 - .45), y + b * (w / 2 - .45), z0, z1, 1.15, 1.15, 0, BR, K.STONE); };
   corners(z - 14, z + 9.4, 5.6); corners(z + 10.2, z + 18.6, 5.4); S(z, z + 1.1, 6.1, BR); S(z + 8.7, z + 9.2, 6, BR); S(z + 9.2, z + 9.9, 6.7, BR); S(z + 18.4, z + 18.9, 5.9, BR); S(z + 18.9, z + 19.7, 6.9, BR);
   const arch = (cx, cy, a, z0, h, w, c1, d) => { vis.box(cx + Math.cos(a) * d, cy + Math.sin(a) * d, z0 - .3, z0 + h + .45, .2, w + .8, a, BR, K.STONE); vis.box(cx + Math.cos(a) * d, cy + Math.sin(a) * d, z0, z0 + h, .3, w, a, c1, K.PLAIN); };
   for (let i = 0; i < 4; i++) { const a = i * 1.5708; arch(x, y, a, z + 12, 4.4, 1.7, DARK, 2.7); arch(x, y, a, z + 3, 3.4, 1.3, hex('#cfc6b3'), 2.7); }
   const oct = (r, z0, z1, c) => vis.lathe(x, y, [[r, z0], [r, z1], [0, z1]], 8, c, K.STONE);
-  oct(2.55, z + 19.7, z + 24.6, DK); oct(3.1, z + 24.4, z + 24.9, BR); oct(2.25, z + 24.9, z + 29, DK); oct(2.85, z + 28.9, z + 29.4, BR); oct(1.9, z + 29.4, z + 30.4, DK); vis.lathe(x, y, [[2.2, z + 30.4], [2.3, z + 30.7], [1.3, z + 31.6], [.2, z + 32.1], [.05, z + 32.2], [.05, z + 34.4], [0, z + 34.4]], 8, DK, K.STONE); vis.box(x, y, z + 33.4, z + 33.55, 1, .1, 0, IRON, K.PLAIN);
-  for (let i = 0; i < 8; i++) { const a = i * .7854 + .3927; vis.box(x + Math.cos(a) * 2.34, y + Math.sin(a) * 2.34, z + 20.6, z + 23.4, .16, .95, a, i % 2 ? DARK : hex('#8d7154'), K.PLAIN); vis.box(x + Math.cos(a) * 2.06, y + Math.sin(a) * 2.06, z + 25.6, z + 28, .16, .85, a, DARK, K.PLAIN); for (const [r, q0, q1] of [[2.6, 19.7, 24.4], [2.3, 24.9, 28.9]]) { const e = i * .7854; vis.box(x + Math.cos(e) * r, y + Math.sin(e) * r, z + q0, z + q1, .4, .4, e, BR, K.STONE); } }
+  oct(2.55, z + 19.7, z + 24.6, DK); oct(3.1, z + 24.4, z + 24.9, BR); oct(2.25, z + 24.9, z + 29, DK); oct(2.85, z + 28.9, z + 29.4, BR); oct(1.9, z + 29.4, z + 30.4, DK); vis.lathe(x, y, [[2.5, z + 30.4], [2.6, z + 30.8], [1.7, z + 30.9], [1.7, z + 31.5], [0, z + 31.6]], 8, DK, K.STONE);
+  for (let i = 0; i < 8; i++) { const a = i * .7854 + .3927; vis.box(x + Math.cos(a) * 2.34, y + Math.sin(a) * 2.34, z + 20.6, z + 23.4, .16, .95, a, i % 2 ? DARK : PAN, K.PLAIN); vis.box(x + Math.cos(a) * 2.06, y + Math.sin(a) * 2.06, z + 25.6, z + 28, .16, .85, a, DARK, K.PLAIN); for (const [r, q0, q1] of [[2.6, 19.7, 24.4], [2.3, 24.9, 28.9]]) { const e = i * .7854; vis.box(x + Math.cos(e) * r, y + Math.sin(e) * r, z + q0, z + q1, .4, .4, e, BR, K.STONE); } }
 }
 /** San Salvatore de' Birecto. Via dei Dogi passes under it in a vaulted tunnel; stairs beside the tunnel climb to the gate, with a terrace, clock and belfry above.
  *  Local frame: u runs east along the front, d out towards the piazza (negative is into the building). */
