@@ -22,8 +22,10 @@ const STONE = hex('#9b9284'), PAVE = hex('#8d8880'), BASALT = hex('#5f5d5a'), AS
 
 /** Streets, stairs, sea road and its arches. `vis` is drawn, `col` is collision only (ramps instead of steps). */
 export function buildStreets(W, T, vis, col, inst) {
+  // where stairs and paths meet a road, its parapet stays open
+  const ways = W.streets.filter((s) => (s.k === 'steps' || s.k === 'footway') && !s.el && !s.cov), gate = (x, y, z) => ways.some((s) => s.p.some((q, i) => { if (!i) return false; const a = s.p[i - 1], dx = q[0] - a[0], dy = q[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < 1.15 && Math.abs(a[2] + (q[2] - a[2]) * t - z) < .9; }));
   for (const s of W.streets) {
-    if (s.k === 'primary' && s.p[0][0] < -330) continue; if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
+    if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
     const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : s.n === 'Via dei Dogi' ? BASALT : PAVE, k = road ? K.ASPHALT : s.n === 'Via dei Dogi' || s.n === 'Piazzale Europa' ? K.SLAB : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
     const off = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
     const wl = (i) => s.wl?.[i] ?? hw, wr = (i) => s.wr?.[i] ?? hw, L = P.map((p, i) => [p[0] + off[i][0] * wl(i), p[1] + off[i][1] * wl(i), p[2]]), R = P.map((p, i) => [p[0] - off[i][0] * wr(i), p[1] - off[i][1] * wr(i), p[2]]);
@@ -33,16 +35,17 @@ export function buildStreets(W, T, vis, col, inst) {
       if (s.k === 'steps' && Math.abs(dz) > .12) {
         const m = Math.max(1, Math.min(Math.round(Math.abs(dz) / .17), Math.ceil(len / .16))), mix = (A, B, t, z) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, z];
         for (let q = 0; q < m; q++) { const t0 = q / m, t1 = (q + 1) / m, z = P[i][2] + dz * (dz > 0 ? t1 : t0) , zp = z - Math.abs(dz) / m; const a = mix(R[i], R[i + 1], t0, z), b = mix(R[i], R[i + 1], t1, z), d = mix(L[i], L[i + 1], t1, z), e = mix(L[i], L[i + 1], t0, z);
-          vis.quad(a, b, d, e, PAVE, K.STEP); if (dz > 0) vis.wall(e, a, zp, z, PAVE, K.STEP); else vis.wall(b, d, zp, z, PAVE, K.STEP); vis.wall(a, b, zp - .4, z, STONE, K.STONE); vis.wall(d, e, zp - .4, z, STONE, K.STONE); }
-      } else { vis.quad(R[i], R[i + 1], L[i + 1], L[i], c, k); if (!s.br) { const lo = Math.min(P[i][2], P[i + 1][2]); vis.wall(R[i], R[i + 1], lo - .7, lo, STONE, K.STONE); vis.wall(L[i + 1], L[i], lo - .7, lo, STONE, K.STONE); } }
+          vis.quad(a, b, d, e, PAVE, K.STEP); if (dz > 0) vis.wall(e, a, zp, z, PAVE, K.STEP); else vis.wall(b, d, zp, z, PAVE, K.STEP); const zl = s.deep ? 2.6 : zp - .4; vis.wall(a, b, zl, z, STONE, K.STONE); vis.wall(d, e, zl, z, STONE, K.STONE); }
+      } else { vis.quad(R[i], R[i + 1], L[i + 1], L[i], c, k); if (!s.br) { const lo = Math.min(P[i][2], P[i + 1][2]); const dp = s.k === 'primary' && !s.cov ? 7 : .7; vis.wall(R[i], R[i + 1], lo - dp, lo, STONE, K.STONE); vis.wall(L[i + 1], L[i], lo - dp, lo, STONE, K.STONE); } }
     }
+    if (s.k === 'primary' && !s.br) for (let i = 0; i < n - 1; i++) { const q = (j, o, h = .02) => [P[j][0] + off[j][0] * o, P[j][1] + off[j][1] * o, P[j][2] + h], LN = hex('#cfccc4'); for (const o of [-hw + .3, hw - .42]) vis.quad(q(i, o), q(i + 1, o), q(i + 1, o + .12), q(i, o + .12), LN, K.ASPHALT); if (i % 2) vis.quad(q(i, -.06), q(i + 1, -.06), q(i + 1, .06), q(i, .06), LN, K.ASPHALT); }
     if (s.el) for (let i = 0; i < n - 1; i++) { const dn = (p, h) => [p[0], p[1], p[2] + h]; // raised walkway: slab and railings
       for (const g of [vis, col]) { g.quad(dn(L[i], -.4), dn(L[i + 1], -.4), dn(R[i + 1], -.4), dn(R[i], -.4), WALLC, K.PLASTER); for (const [a, b] of [[R[i], R[i + 1]], [L[i + 1], L[i]]]) g.quad(dn(a, -.4), dn(b, -.4), dn(b, 0), dn(a, 0), WALLC, K.PLASTER); }
       for (const E of [L, R]) { const [a, b] = [E[i], E[i + 1]]; col.quad(a, b, dn(b, 1.05), dn(a, 1.05), WALLC, 0); for (const h of [.5, 1]) vis.quad(dn(a, h), dn(b, h), dn(b, h + .045), dn(a, h + .045), IRON, K.PLAIN); for (const h of [a, b]) vis.box(h[0], h[1], h[2], h[2] + 1.04, .05, .05, 0, IRON, K.PLAIN); } }
     if (!s.br && !s.el) for (const p of [0, n - 1]) for (let a = 0; a < 10; a++) { const t = (v) => [P[p][0] + Math.cos(v) * hw, P[p][1] + Math.sin(v) * hw, P[p][2] - .012]; const A = [P[p][0], P[p][1], P[p][2] - .012], B = t((a / 10) * 6.2832), C = t(((a + 1) / 10) * 6.2832); vis.tri(A, B, C, c, k); col.tri(A, B, C, c, k); }
-    if (s.br) viaduct(P, L, R, T, [vis, col], inst, W.special.rampart);
+    if (s.br) viaduct(P, L, R, T, [vis, col], inst, W.special.rampart, gate);
     else if (s.k === 'primary' && !s.cov || s.k === 'tertiary') for (const [E, sg] of [[R, 1], [L, -1]]) for (let i = 0; i < n - 1; i++) {
-      const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8) continue; // parapet only where the ground drops away
+      const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8 || [.2, .5, .8].some((f) => gate(E[i][0] + (E[i + 1][0] - E[i][0]) * f, E[i][1] + (E[i + 1][1] - E[i][1]) * f, E[i][2]))) continue; // parapet only where the ground drops away
       parapet(E[i], E[i + 1], [vis, col]);
     }
   }
@@ -54,7 +57,7 @@ function parapet(a, b, G) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.h
   for (const g of G) { g.quad(p(a, -1), p(b, -1), p(b, 1), p(a, 1), WALLC, K.PLASTER); for (const s of [-1, 1]) { const A = p(a, s), B = p(b, s); const q = s < 0 ? [A, B] : [B, A]; g.quad([q[0][0], q[0][1], z0], [q[1][0], q[1][1], z0], q[1], q[0], WALLC, K.PLASTER); } } }
 
 /** The SS163 on its arcade. Arches run along the beach with whitewashed walls set back inside them; the rampart below the Collegiata has blind arches. */
-function viaduct(P, L, R, T, G, inst, ramp) {
+function viaduct(P, L, R, T, G, inst, ramp, gate) {
   const [vis] = G, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const at = (A, t) => { let i = 0; while (i < cum.length - 2 && cum[i + 1] < t) i++; const f = clamp((t - cum[i]) / (cum[i + 1] - cum[i] || 1)); return [0, 1, 2].map((k) => A[i][k] + (A[i + 1][k] - A[i][k]) * f); };
   let phase = 0; for (let i = 0; i < P.length - 1; i++) if (P[i][0] <= -7.3 && P[i + 1][0] > -7.3) phase = cum[i] + (cum[i + 1] - cum[i]) * (-7.3 - P[i][0]) / (P[i + 1][0] - P[i][0]); // one opening is centred on Via dei Dogi, where the piazza meets the beach
@@ -62,7 +65,7 @@ function viaduct(P, L, R, T, G, inst, ramp) {
   // openings: the regular arcade along the beach, then the three large arches below the Collegiata
   const AR = [], nearest = (q) => { let bt = 0, bd = 1e9; for (let t = 0; t < tot; t += .1) { const c = at(P, t), e = Math.hypot(c[0] - q[0], c[1] - q[1]); if (e < bd) { bd = e; bt = t; } } return bt; };
   const BIG = ramp.arches.map((q, i) => ({ t: nearest(q), r: q[2], v: 3 + i }));
-  for (let k = -20; k < 30; k++) { const t = phase + k * SP; if (t < 4 || t > tot - 4 || t + r + 1.2 > BIG[0].t - BIG[0].r) continue; const c = at(P, t), h = c[2] - Math.min(T.height(...at(R, t)), T.height(...at(P, t))); if (h > 6.2 && c[0] < 63 && c[0] > -48) AR.push({ t, r, k, v: k === 0 || k === 2 || k === 7 ? 2 : 1 }); }
+  for (let k = -20; k < 30; k++) { const t = phase + k * SP; if (t < 4 || t > tot - 4 || t + r + 1.2 > BIG[0].t - BIG[0].r) continue; const c = at(P, t), h = c[2] - Math.min(T.height(...at(R, t)), T.height(...at(P, t))); if (h > 6.2 && c[0] < 63 && c[0] > -48) AR.push({ t, r, k, v: k === 0 || k === 2 || k >= 6 ? 2 : 1 }); }
   AR.push(...BIG); const arch = (t) => AR.find((q) => Math.abs(t - q.t) < q.r);
   const soffit = (t) => { const q = arch(t); if (!q) return null; const c = at(P, q.t), u = t - q.t; return c[2] - 1.25 - q.r + Math.sqrt(q.r * q.r - u * u); };
   const RUB = hex('#81766a'), RING = hex('#a5785a'), RED = hex('#a4583a'), PALE = hex('#c9c3b6'), WASH = hex('#e9e5db'), dt = .25; let prev = null;
@@ -74,7 +77,7 @@ function viaduct(P, L, R, T, G, inst, ramp) {
       if (open) { g.quad([a[0][0], a[0][1], s0], [b[0][0], b[0][1], s1], [b[1][0], b[1][1], s1], [a[1][0], a[1][1], s0], big ? RED : WASH, big ? K.BRICK : K.PLASTER); if (q.v !== 2) { const f = q.v === 1 ? .36 : .3, bc = q.v === 1 ? WASH : q.v === 3 ? hex('#3a332c') : q.v === 4 ? hex('#dfe3e4') : hex('#6d6255'), bk = q.v === 1 || q.v === 4 ? K.PLASTER : K.RUBBLE; const A = [a[0][0] + (a[1][0] - a[0][0]) * f, a[0][1] + (a[1][1] - a[0][1]) * f], B = [b[0][0] + (b[1][0] - b[0][0]) * f, b[0][1] + (b[1][1] - b[0][1]) * f]; g.quad([...A, low], [...B, low], [...B, s1], [...A, s0], bc, bk); } }
       if (open !== (prev !== null)) { const z = open ? s0 : prev, e = arch(m) || arch(m - .3), sc = !e || e.v < 3 ? WASH : e.v === 3 && !open ? hex('#e4e0d6') : RUB, sk = sc === RUB ? K.RUBBLE : K.PLASTER; open ? g.wall(a[0], a[1], low, z, sc, sk) : g.wall(a[1], a[0], low, z, sc, sk); } }
     if (open) { const A = out(t, .07), B = out(t1, .07); vis.quad([A[0], A[1], s0], [B[0], B[1], s1], [B[0], B[1], s1 + (big ? .75 : .42)], [A[0], A[1], s0 + (big ? .75 : .42)], big ? RED : RING, K.BRICK); }
-    { const A = out(t, .22), B = out(t1, .22), a0 = at(R, t), b0 = at(R, t1); vis.quad([A[0], A[1], A[2] - .45], [B[0], B[1], B[2] - .45], [B[0], B[1], B[2] + .22], [A[0], A[1], A[2] + .22], PALE, K.PLASTER); vis.quad([A[0], A[1], A[2] + .22], [B[0], B[1], B[2] + .22], [b0[0], b0[1], b0[2] + .22], [a0[0], a0[1], a0[2] + .22], PALE, K.PLASTER); vis.quad([a0[0], a0[1], A[2] - .45], [b0[0], b0[1], B[2] - .45], [B[0], B[1], B[2] - .45], [A[0], A[1], A[2] - .45], PALE, K.PLASTER); G[1].wall(a0, b0, a0[2] - .3, a0[2] + 1.05, PALE, 0); }
+    { const A = out(t, .22), B = out(t1, .22), a0 = at(R, t), b0 = at(R, t1); vis.quad([A[0], A[1], A[2] - .45], [B[0], B[1], B[2] - .45], [B[0], B[1], B[2] + .22], [A[0], A[1], A[2] + .22], PALE, K.PLASTER); vis.quad([A[0], A[1], A[2] + .22], [B[0], B[1], B[2] + .22], [b0[0], b0[1], b0[2] + .22], [a0[0], a0[1], a0[2] + .22], PALE, K.PLASTER); vis.quad([a0[0], a0[1], A[2] - .45], [b0[0], b0[1], B[2] - .45], [B[0], B[1], B[2] - .45], [A[0], A[1], A[2] - .45], PALE, K.PLASTER); if (!gate((a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2, a0[2])) G[1].wall(a0, b0, a0[2] - .3, a0[2] + 1.05, PALE, 0); }
     prev = open ? s1 : null;
   }
   // brick jambs, sea-side railing on stone posts, and the odd door or window inside the niches
@@ -85,7 +88,7 @@ function viaduct(P, L, R, T, G, inst, ramp) {
   { let t0 = 0; for (let t = 0; t < tot; t += .5) if (at(P, t)[0] < -40.4) t0 = t; for (let k = 0; k < 7; k++) { const q = (t, u) => { const a = at(L, t), b = at(R, t); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + .03]; }, u = .1 + k * .12; vis.quad(q(t0, u), q(t0 + 3, u), q(t0 + 3, u + .065), q(t0, u + .065), hex('#d6d3cb'), K.ASPHALT); } }
   for (let t = 1; t < tot; t += 3.3) { const c = out(t, .02), c1 = out(Math.min(tot, t + 3.3), .02), an = Math.atan2(c1[1] - c[1], c1[0] - c[0]), CAP = hex('#26282a'), l = Math.hypot(c1[0] - c[0], c1[1] - c[1]); vis.box(c[0], c[1], c[2], c[2] + .24, .52, .5, an, CAP, K.PLASTER); vis.box(c[0], c[1], c[2] + .24, c[2] + 1.02, .44, .42, an, PALE, K.PLASTER); vis.box(c[0], c[1], c[2] + 1.02, c[2] + 1.14, .58, .56, an, CAP, K.PLASTER);
     const cr = [[-.27, -.26], [.27, -.26], [.27, .26], [-.27, .26]].map(([u, v]) => [c[0] + u * Math.cos(an) - v * Math.sin(an), c[1] + u * Math.sin(an) + v * Math.cos(an), c[2] + 1.14]); cr.forEach((p, i) => vis.tri(p, cr[(i + 1) % 4], [c[0], c[1], c[2] + 1.36], CAP, K.PLASTER));
-    for (let u = .4; u < l - .3; u += .17) { const k = u / l, x = c[0] + (c1[0] - c[0]) * k, y = c[1] + (c1[1] - c[1]) * k, z = c[2] + (c1[2] - c[2]) * k, ex = Math.cos(an) * .014, ey = Math.sin(an) * .014; vis.quad([x - ex, y - ey, z + .12], [x + ex, y + ey, z + .12], [x + ex, y + ey, z + .95], [x - ex, y - ey, z + .95], IRON, K.PLAIN); } for (const h of [.12, .95]) vis.quad([c[0], c[1], c[2] + h], [c1[0], c1[1], c1[2] + h], [c1[0], c1[1], c1[2] + h + .05], [c[0], c[1], c[2] + h + .05], IRON, K.PLAIN); }
+    for (let u = .4; u < l - .3; u += .17) { const k = u / l, x = c[0] + (c1[0] - c[0]) * k, y = c[1] + (c1[1] - c[1]) * k, z = c[2] + (c1[2] - c[2]) * k, ex = Math.cos(an) * .014, ey = Math.sin(an) * .014; if (gate(x, y, z)) continue; vis.quad([x - ex, y - ey, z + .12], [x + ex, y + ey, z + .12], [x + ex, y + ey, z + .95], [x - ex, y - ey, z + .95], IRON, K.PLAIN); } for (let u = 0; u < l; u += .33) { const q = (t, h) => [0, 1, 2].map((j) => c[j] + (c1[j] - c[j]) * Math.min(1, t / l) + (j === 2 ? h : 0)); if (!gate(...q(u + .16, 0))) for (const h of [.12, .95]) vis.quad(q(u, h), q(u + .33, h), q(u + .33, h + .05), q(u, h + .05), IRON, K.PLAIN); } }
   for (let i = 0; i < P.length - 1; i++) { const a = L[i], b = L[i + 1]; for (const g of G) if (a[0] > 75 || a[0] < -45) parapet(a, b, [g]); }
 }
 export { IRON, WALLC, STONE, PAVE };
