@@ -31,12 +31,12 @@ export const shared = {
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
   const n = lamps.length, d = new Float32Array(n * 2 * 4);
-  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8, 3.2, 4.6][l[5]], 0], (n + i) * 4); });
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [15, 34, 9, 19, 9, 3.2, 4.6][l[5]] * (.72 + .56 * Math.abs(Math.sin(i * 12.9898))), 0], (n + i) * 4); });
   const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
   const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const cx = x0 + ((i + .5) * w) / nx, cy = y0 + ((j + .5) * h) / ny;
-    lamps.map((l, k) => [Math.hypot(l[0] - cx, l[1] - cy) - (l[5] === 1 ? 6 : 0), k]).filter((a) => a[0] < 34).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, k], q) => { g[(j * nx * 2 + i * 2 + (q >> 2)) * 4 + (q & 3)] = k; });
+    lamps.map((l, k) => [Math.hypot(l[0] - cx, l[1] - cy) - (l[5] === 1 ? 6 : 0), k]).filter((a) => a[0] < 29).sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, k], q) => { g[(j * nx * 2 + i * 2 + (q >> 2)) * 4 + (q & 3)] = k; });
   }
   const gt = new THREE.DataTexture(g, nx * 2, ny, THREE.RGBAFormat, THREE.FloatType); gt.needsUpdate = true; shared.uLampGrid.value = gt;
   const oc = new THREE.DataTexture(tops.data, tops.nx, tops.ny, THREE.RGBAFormat, THREE.HalfFloatType); oc.magFilter = oc.minFilter = THREE.LinearFilter; oc.needsUpdate = true; shared.uOcc.value = oc;
@@ -61,9 +61,9 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     vec4 a = texelFetch(uLampTex, ivec2(int(id),0),0), b = texelFetch(uLampTex, ivec2(int(id),1),0);
     vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
     float front = (a.w > .5 && a.w < 3.5) || a.w > 4.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
-    float down = a.w > 4.5 ? 1. : mix(.25,1.,smoothstep(-.35,.5,L.y));
-    float at = b.z*front*down/(d2+.8)*max(0.,1.-d2/1150.);
-    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.70,.37) : vec3(1.,.65,.31);
+    float down = a.w > 4.5 ? 1. : mix(.12,1.,smoothstep(-.3,.55,L.y));
+    float at = b.z*front*down/(d2+.8)*pow(max(0.,1.-d2/520.),2.);
+    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.60,.24) : vec3(1.,.55,.20);
     float nl = max(0.,dot(N,L)*.85+.15);
     sum += col*at*nl*1.3; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
   }
@@ -156,7 +156,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - sign(det)*((fade*hx+dFdx(sBig))*r1+(fade*hy+dFdy(sBig))*r2)); }` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
-          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { float g = dot(reflectedLight.indirectDiffuse, vec3(.33)); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(g), .8*(1.-uNight)) * mix(vec3(1.12,1.05,.95), vec3(1.), uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
+          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight)) * mix(vec3(1.12,1.05,.95), vec3(1.), uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix);
           { vec2 od = vec2(wN.x,-wN.z)/uOccBox.zw; vec3 bn = textureLod(uBounce, oq+od*2.6, 2.4).rgb*.6+textureLod(uBounce, oq+od*8., 4.).rgb*.4; vec2 gq = (vec2(vWPos.x,-vWPos.z)-uGndBox.xy)/uGndBox.zw; float up = max(0.,vWPos.y-texture2D(uGnd,gq).r);
             reflectedLight.indirectDiffuse += diffuseColor.rgb*min(bn,vec3(2.))*(.53-.45*wN.y)*mix(.28,1.,exp(-up*.07))*inb*tunl*.95; }

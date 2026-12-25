@@ -24,7 +24,7 @@ export class ScenePass extends Pass {
       void main(){ vec4 c=texture2D(tC,v); float z=vz(v), s=0., w=0.; vec2 e=.5/uH; for(int i=0;i<4;i++){ vec2 q=v+vec2(i==0||i==3?-e.x:e.x,i<2?-e.y:e.y); float k=max(1e-3,1.-abs(vz(q)-z)/(.03*z+.03)); s+=texture2D(tA,q).r*k; w+=k; } float k=s/w, l=dot(c.rgb,vec3(.2126,.7152,.0722));
         k=mix(k,1.,smoothstep(.45,1.6,l)*.45); c.rgb*=pow(vec3(k),vec3(.86,1.,1.14)); // light caught in a crease has bounced off warm walls, and sunlight falls there undimmed
         float av=exp(texture2D(tE,vec2(.5)).r); c.rgb*=clamp(pow(uKey/av,.42),.78,1.55);
-        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.36)); c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; vec2 d=(v-.5)*vec2(1.1,1.); c.rgb*=1.-.42*dot(d,d); gl_FragColor=c; }`);
+        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.14)); c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; vec2 d=(v-.5)*vec2(1.1,1.); c.rgb*=1.-.42*dot(d,d); gl_FragColor=c; }`);
   }
   setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.rt.setSize(w, h); this.a.setSize(a, b); this.b.setSize(a, b); this.uR.value.set(w, h); this.uH.value.set(a, b); }
   render(r, write) {

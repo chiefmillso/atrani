@@ -5,7 +5,7 @@ const LAT = 40.6359 * Math.PI / 180;
 export function sunDirection(hour) { const dec = 3 * Math.PI / 180, H = ((hour - 12.94) * 15 * Math.PI) / 180; const s = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(H); const e = -Math.cos(dec) * Math.sin(H), n = Math.cos(LAT) * Math.sin(dec) - Math.sin(LAT) * Math.cos(dec) * Math.cos(H); return new THREE.Vector3(e, s, -n).normalize(); }
 // keyframes by sun elevation (degrees): zenith, horizon, glow, sun colour, sun intensity, ambient
 const KF = [
-  [-18, '#060b1a', '#131d33', '#131d33', '#8fa8d8', .0, .3], [-9, '#0a1734', '#26365c', '#5a4a5c', '#8fa8d8', .0, .34], [-4, '#23406c', '#a98f98', '#e08a58', '#ff9a5a', .0, .5], [0, '#416196', '#dba796', '#ff9d55', '#ff8a45', .5, .75],
+  [-18, '#060b1a', '#131d33', '#131d33', '#8fa8d8', .0, .52], [-9, '#0a1734', '#26365c', '#5a4a5c', '#8fa8d8', .0, .52], [-4, '#23416a', '#b78d86', '#e87f58', '#ff9a5a', .0, .5], [0, '#416196', '#e3a48e', '#ff9d55', '#ff8a45', .5, .75],
   [6, '#3f74b5', '#dcc7ad', '#ffc98a', '#ffb070', 2.4, .9], [18, '#3a78c4', '#c4d6e4', '#ffe9c8', '#ffdcb0', 4.0, 1.0], [50, '#2c6cc0', '#a9c9e6', '#fff6e4', '#fff1dc', 4.8, 1.05]];
 export function atmosphere(el) { let i = 0; while (i < KF.length - 2 && el > KF[i + 1][0]) i++; const a = KF[i], b = KF[i + 1], t = clamp((el - a[0]) / (b[0] - a[0])), C = (k) => new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t); return { zenith: C(1), horizon: C(2), glow: C(3), sun: C(4), sunI: lerp(a[5], b[5], t), amb: lerp(a[6], b[6], t), night: 1 - smooth(-7, 1.5, el) }; }
 
