@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -70,7 +70,7 @@ int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRoug
 if (kd==0) { // lime plaster: sun-bleached, rain-streaked, damp at the foot
   vec2 uv = wallUV(WP,wn); float streak = texture2D(uNoise, vec2(uv.x*.09, uv.y*.012+nA.r*.1)).r*.6+texture2D(uNoise, vec2(uv.x*.21, uv.y*.02)).b*.4; float pat = smoothstep(.55,.75,nA.r);
   base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.52,.8,streak)*.5*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.35);
-  base *= mix(.93,1.03,nC.g)*vec3(.88,.865,.835); base *= mix(1.,.86,smoothstep(.5,.95,nB.r)*smoothstep(.4,.8,nA.g)); sBump = nC.r*.006+nB.g*.012;
+  base *= mix(.93,1.03,nC.g)*vec3(.90,.90,.89); base *= mix(1.,.86,smoothstep(.5,.95,nB.r)*smoothstep(.4,.8,nA.g)); sBump = nC.r*.006+nB.g*.012;
   if (abs(wn.y)<.5) { float ru = texture2D(uNoise, vec2(uv.x*.55, uv.y*.016+.3)).g, wear = smoothstep(.35,.7,texture2D(uNoise, WP.xz*.013+.17).r); // run-off stains, and flakes of old render showing the coat beneath
     base *= mix(1., .7, smoothstep(.56,.8,ru)*smoothstep(.35,.7,nA.b)*(.45+.55*wear)); float fl = smoothstep(.645,.70, nB.r*.55+nA.g*.3+nC.b*.2+wear*.06); base = mix(base, mix(vec3(.40,.34,.27),vec3(.62,.55,.45),nC.r), fl*.5); sBump -= fl*.006; }
 } else if (kd==1) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.62,.3), .03, id); base *= mix(.55,1.,b)*mix(.72,1.18,id)*mix(.8,1.15,nB.r); sBump = b*.02+nC.r*.012; }
@@ -80,7 +80,7 @@ else if (kd==4||kd==10) { vec2 uv = WP.xz; float b = kd==4 ? brick(uv, vec2(.55,
 else if (kd==5) { base *= mix(.8,1.15,nB.r)*mix(.85,1.15,nC.g); sBump = nC.g*.006; sRough=.85; }
 else if (kd==6) {
   float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = mix(texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r, tri(WP*vec3(1.,.16,1.),wn,.05).g, smoothstep(.25,.6,sl));
-  vec3 rock = mix(vec3(.17,.155,.14), vec3(.50,.455,.39), smoothstep(.28,.72,strata*.62+nB.r*.38)); rock = mix(rock, vec3(.46,.29,.155), smoothstep(.5,.78,nA.g)*.6); rock *= mix(.62,1.12,nC.r); rock *= mix(.74,1.,smoothstep(.0,.09,abs(nB.b-.5))) * mix(.72,1.,smoothstep(.0,.05,abs(nA.b-.5))); rock = mix(rock, rock*.45, smoothstep(.5,.75,tri(WP*vec3(1.,.22,1.),wn,.019).b)); rock = mix(rock, vec3(.11,.105,.09), smoothstep(.62,.8,nB.g)*.55);
+  vec3 rock = mix(vec3(.17,.155,.14), vec3(.47,.45,.42), smoothstep(.28,.72,strata*.62+nB.r*.38)); rock = mix(rock, vec3(.43,.31,.20), smoothstep(.55,.82,nA.g)*.5); rock *= mix(.62,1.12,nC.r); rock *= mix(.74,1.,smoothstep(.0,.09,abs(nB.b-.5))) * mix(.72,1.,smoothstep(.0,.05,abs(nA.b-.5))); rock = mix(rock, rock*.45, smoothstep(.5,.75,tri(WP*vec3(1.,.22,1.),wn,.019).b)); rock = mix(rock, vec3(.11,.105,.09), smoothstep(.62,.8,nB.g)*.55);
   vec3 green = mix(vec3(.022,.040,.010), vec3(.085,.125,.030), nB.r); green = mix(green, vec3(.17,.16,.065), smoothstep(.62,.92,nA.g)*.45); green *= mix(.55,1.2,nC.g); { float fd = smoothstep(300.,1500.,distance(cameraPosition,WP)); vec4 nE = texture2D(uNoise,WP.xz*.0011); green = mix(green, mix(vec3(.028,.045,.014),vec3(.16,.155,.062),smoothstep(.3,.75,nD.r*.5+nE.g*.5)), fd*.85); }
   float g = smoothstep(.40,.20, sl + (nB.g-.5)*.5 + (nA.b-.5)*.35) * smoothstep(9.,19.,WP.y+nB.r*5.);
   { float tz = (WP.y+nA.r*5.)/2.9, w = max(.02,fwidth(tz)), on = smoothstep(.05,.13,sl)*smoothstep(.40,.27,sl)*smoothstep(.46,.56,texture2D(uNoise,WP.xz*.0031).g)*smoothstep(16.,26.,WP.y), ln = 1.-smoothstep(.16,.24+w,abs(fract(tz)-.5)); green = mix(green, mix(vec3(.25,.225,.18),vec3(.36,.33,.27),nC.r), ln*on*.8/(1.+w*2.)); } // dry-stone terraces of the lemon gardens
@@ -91,12 +91,14 @@ else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.
 else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
 else if (kd==17) { float cr = 1.-smoothstep(.0,.05,abs(nB.r-.5)); base *= mix(.8,1.12,nC.r)*mix(.82,1.12,nB.g)*mix(1.,.8,cr*.7); base = mix(base, base*vec3(1.05,.9,.74), smoothstep(.5,.75,nA.g)*.5); base = mix(base*vec3(.42,.42,.36), base, smoothstep(.05,.5,WP.y+nC.r*.25)); sBump = nC.r*.035+nB.r*.05-cr*.012; }
 else if (kd==16) { vec2 uv = wallUV(WP,wn); float b = cobble(uv*vec2(3.6,4.6)+(nC.rg-.5)*1.1+(nB.rg-.5)*1.5, id); b = mix(b, .8, smoothstep(12.,60.,distance(cameraPosition,WP))); base *= mix(.72,1.,b)*mix(.66,1.26,id)*mix(.62,1.2,nB.r)*mix(.8,1.12,nA.g); base = mix(base, base*vec3(.62,.6,.58), smoothstep(.5,.85,texture2D(uNoise,vec2(uv.x*.12,uv.y*.018)).r)*.7); sBump = b*.03+nC.r*.01; }
+else if (kd==18) { vec2 uv = mat2(.7071,-.7071,.7071,.7071)*WP.xz; float b = brick(uv, vec2(.82,.4), .022, id); // chiselled lava slabs laid on the diagonal, pale joints
+  base = vec3(.165,.163,.165)*mix(.78,1.22,id)*mix(.72,1.2,nB.r)*mix(.62,1.3,texture2D(uNoise,WP.xz*2.7).b); base = mix(vec3(.30,.285,.26)*mix(.7,1.1,nB.g), base, b); base = mix(base, base*.6, smoothstep(.62,.85,nA.g)*.5); sBump = b*.006+nC.r*.008; sRough = .82; }
 else if (kd==14) { // piazza: dark setts, white fish-scale arcs and an eight-pointed star
   float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); base = vec3(.135,.112,.108)*mix(.5,1.,cb)*mix(.75,1.3,id)*mix(.75,1.2,nB.r); float white = 0.;
   vec2 dir = vec2(.84,.54), p = vec2(dot(m,vec2(-dir.y,dir.x)), -dot(m,dir))/1.35; float r0 = ceil(p.y/.5)+1.;
-  for (int j=0;j<4;j++) { float r = r0-float(j); float cx = floor(p.x - .5*mod(r,2.) + .5) + .5*mod(r,2.); float d = length(p-vec2(cx,r*.5)); if (d<.5) { white = smoothstep(.448,.462,d); break; } }
+  for (int j=0;j<4;j++) { float r = r0-float(j); float cx = floor(p.x - .5*mod(r,2.) + .5) + .5*mod(r,2.); float d = length(p-vec2(cx,r*.5)); if (d<.5) { white = smoothstep(.468,.478,d+(nC.r-.5)*.012); break; } }
   vec2 s = m-vec2(4.,3.2); float R = length(s); if (R<2.6) { white = smoothstep(2.5,2.52,R); float a = atan(s.y,s.x)+.5; for (int k=0;k<2;k++) { float L = k==0?2.35:1.35, b = abs(mod(a+float(k)*.7854+.7854,1.5708)-.7854); vec2 q = R*vec2(cos(b),sin(b)); white = max(white, 1.-smoothstep(-.012,.012, q.y-.3*(1.-q.x/L)*smoothstep(-.1,.25,q.x))); } }
-  base = mix(base, vec3(.47,.455,.42)*mix(.6,1.,cb)*mix(.7,1.1,nB.g), white*mix(1.,.35,smoothstep(.45,.75,nB.r*.6+nC.r*.4))); sBump = cb*.01; sRough = mix(.9,.55,cb*nB.g); }
+  base = mix(base, vec3(.47,.455,.42)*mix(.6,1.,cb)*mix(.7,1.1,nB.g), white*mix(.85,.12,smoothstep(.42,.68,nB.r*.5+nA.g*.3+nC.r*.2))); sBump = cb*.01; sRough = mix(.9,.55,cb*nB.g); }
 else if (kd==15) { // beach passage: courses follow the vault; on the faces the bricks stand radially round the arch
   float t = (WP.z-4.73)/8.73; vec2 c = vec2(-6.33-.63*t, 6.55-.79*t), v = vec2(WP.x,WP.y)-c; float an = atan(v.y,v.x)*2.4, rr = length(v); float b = abs(wn.z)>.7 ? brick(vec2(rr*1.0001,an), vec2(.24,.075), .011, id) : brick(vec2(WP.z,an), vec2(.27,.078), .011, id);
   base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
@@ -116,7 +118,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - fade*sign(det)*(hx*r1+hy*r2)); }` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
-          float occ = 1.-inb*oc.g*.82*smoothstep(-1.,9.,oc.r-vWPos.y); { float g = dot(reflectedLight.indirectDiffuse, vec3(.33)); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(g), .3*(1.-uNight)) * mix(vec3(1.17,1.,.80), vec3(1.), uNight); } occ *= 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
+          float occ = 1.-inb*oc.g*.82*smoothstep(-1.,9.,oc.r-vWPos.y); { float g = dot(reflectedLight.indirectDiffuse, vec3(.33)); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(g), .3*(1.-uNight)) * mix(vec3(1.06,1.,.93), vec3(1.), uNight); } occ *= 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix); vec3 sp; vec3 ll = lampLight(vWPos, wN, normalize(cameraPosition-vWPos), roughnessFactor, sp);
           reflectedLight.directDiffuse += ll*diffuseColor.rgb; reflectedLight.directSpecular += sp*.4; }`);
   };
