@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -86,6 +86,7 @@ else if (kd==6) {
 else if (kd==9) { base = vec3(.155,.13,.107); base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
 else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
 else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
+else if (kd==16) { vec2 uv = wallUV(WP,wn); float b = cobble(uv*vec2(3.6,4.6)+(nC.rg-.5)*1.1+(nB.rg-.5)*1.5, id); b = mix(b, .8, smoothstep(12.,60.,distance(cameraPosition,WP))); base *= mix(.72,1.,b)*mix(.66,1.26,id)*mix(.62,1.2,nB.r)*mix(.8,1.12,nA.g); base = mix(base, base*vec3(.62,.6,.58), smoothstep(.5,.85,texture2D(uNoise,vec2(uv.x*.12,uv.y*.018)).r)*.7); sBump = b*.03+nC.r*.01; }
 else if (kd==14) { // piazza: dark setts, white fish-scale arcs and an eight-pointed star
   float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); base = vec3(.135,.112,.108)*mix(.5,1.,cb)*mix(.75,1.3,id)*mix(.75,1.2,nB.r); float white = 0.;
   vec2 dir = vec2(.84,.54), p = vec2(dot(m,vec2(-dir.y,dir.x)), -dot(m,dir))/1.35; float r0 = ceil(p.y/.5)+1.;
