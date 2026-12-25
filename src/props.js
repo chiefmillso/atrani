@@ -9,6 +9,7 @@ export function buildProps(W, T, vis, col) {
     if (k === 1 || k === 3) { const g = z - 4.1 + (k === 3 ? .5 : 0); lampPost(vis, x, y, g, z, Math.atan2(dy, dx)); col.box(x, y, g, z, .3, .3, 0, IRON, 0); }
     else if (k === 0) { const wx = x - dx * .75, wy = y - dy * .75; scroll(vis, wx, wy, z - .42, dx, dy, .75); vis.box(wx + dx * .02, wy + dy * .02, z - .85, z - .2, .04, .12, Math.atan2(dy, dx), IRON, K.PLAIN); lantern(vis, x, y, z - .32, 1); }
     else if (k === 4) { vis.box(x - dx * .1, y - dy * .1, z - .3, z + .3, .2, .34, Math.atan2(dy, dx), hex('#fff'), K.LANTERN); vis.box(x - dx * .1, y - dy * .1, z + .3, z + .38, .3, .44, Math.atan2(dy, dx), IRON, K.PLAIN); }
+    else if (k === 6) continue;
     else if (k === 5) vis.box(x, y, z - .14, z + .02, .16, .34, Math.atan2(dy, dx), hex('#fff'), K.LANTERN);
     else vis.lathe(x, y, [[0, z - .12], [.13, z - .08], [.13, z + .08], [0, z + .1]], 8, hex('#fff'), K.LANTERN);
   }

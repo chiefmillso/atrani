@@ -161,7 +161,7 @@ function birecto(s, vis, both, T) {
   arch(vis, 0, 6.7, UC, HW, 3.8, spr(0), crown(0), TERR + .06, 0, OLD); both((g) => { if (g !== vis) arch(g, 0, 6.7, UC, HW, 3.8, spr(0), crown(0), TERR + .06, 0, OLD); });
   const top = crown(n - 1) + .35; both((g) => { for (const r of s.low) r.forEach((p, i) => g.wall(p, r[(i + 1) % r.length], 3, top, OLD, PL)); g.prism(s.ring, top, 14.9, OLD, PL, hex('#b9b2a4'), K.ROOF); });
   { const e = st[n - 1], [ax, ay] = across(n - 1), L = sec[n - 1]; for (let j = 0; j < L.length - 1; j++) vis.quad(L[j + 1], L[j], [L[j][0], L[j][1], top], [L[j + 1][0], L[j + 1][1], top], OLD, PL); for (const q of [-1, 1]) { const p = (u) => [e[0] + ax * u * q, e[1] + ay * u * q]; q > 0 ? vis.wall(p(HW + .5), p(HW - .1), 3, top, OLD, PL) : vis.wall(p(HW - .1), p(HW + .5), 3, top, OLD, PL); } }
-  buildPassage(vis, st, across, (i) => HW - .1 * Math.min(1, i), spr, { at, z: G0, uc: UC, d0: 6.7 });
+  buildPassage(vis, st, across, (i) => HW - .1 * Math.min(1, i), spr, { at, z: G0, uc: UC, d0: 6.7 }, s.lamps = []);
 
   // ---- terrace, stairs and their walls ----
   both((g) => { g.quad(at(0, 0, TERR), at(6.7, 0, TERR), at(6.7, -3, TERR), at(0, -3, TERR), hex('#a89c86'), K.COBBLE); }); bx(vis, 3.35, .02, TERR - .02, TERR + .14, 6.7, .3, OLD);
@@ -190,7 +190,8 @@ function birecto(s, vis, both, T) {
   for (const q of [-1.9, -1.42, 1.42, 1.9]) bx(vis, U + q, F + .02, z + 1.36, z + 4.1, .3, .12, OLD); bx(vis, U, F + .02, z + .25, z + 1, 2.1, .08, CREAM); for (const q of [-1.6, 1.6]) bx(vis, U + q, F + .02, z + .25, z + 1, .6, .08, CREAM);
   const cz = z + 2.72; disc(vis, U, cz, F + .06, 1.14, CREAM, PL); disc(vis, U, cz, F + .09, 1.0, hex('#f4f2ec')); disc(vis, U, cz, F + .1, 1.0, hex('#8f897d'), K.PLAIN, .965);
   for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, c = Math.cos(a), q = Math.sin(a), h = i % 5 === 0; bar(vis, U + c * (h ? .66 : .9), cz + q * (h ? .66 : .9), U + c * (h ? .86 : .94), cz + q * (h ? .86 : .94), h ? .085 : .018, F + .105, hex('#3a3733')); }
-  bar(vis, U, cz, U - .47, cz - .27, .075, F + .12, DARK); bar(vis, U, cz - .1, U + .03, cz + .82, .05, F + .125, DARK); disc(vis, U, cz, F + .13, .07, DARK, K.PLAIN, 0, 12);
+  s.clock = { at: at(U, F + .115, cz), a: s.a }; // the hands are set by the hour in main.js
+  disc(vis, U, cz, F + .13, .07, DARK, K.PLAIN, 0, 12);
 
   // ---- belfry ----
   const bz = z + 4.44, B0 = D + .45; for (const [d, k] of [[B0, false], [B0 - .8, true]]) arch(vis, U - 1.2, U + 1.2, U, .66, bz, bz + 1.5, bz + 2.12, bz + 2.6, d, OLD, k ? 0 : .8, k);
