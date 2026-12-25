@@ -5,6 +5,7 @@ import { K } from './materials.js';
 
 const WALLS = ['#f0ebe0', '#ede6d8', '#f3efe6', '#e9e2d2', '#efe9dc', '#e6dcc4', '#ecdcae', '#e6c98d', '#e3b98a', '#dfa98c', '#e8c3ae', '#d99f73', '#f1ead2', '#dfd7c9'].map(hex);
 const SHUT = ['#3e5a45', '#4a3626', '#5d4630', '#2f4a3b', '#6f7f78', '#7a5a3a', '#38505a'].map((h) => new THREE.Color(h));
+const OLD = ['#e6d6b6', '#e9dcc2', '#eadfca', '#dfcba6', '#e3b3a0', '#ece5d6'].map(hex), GREENS = new THREE.Color('#1c5a47');
 const ROOFC = hex('#b9b2a4'), VAULT = hex('#cfc9bc'), TILE = hex('#a8623f'), TERR = hex('#a77a5e');
 
 const part = (g, col, x = 0, y = 0, z = 0, lit = 0) => { g = g.toNonIndexed(); g.translate(x, y, z); const n = g.attributes.position.count, c = new THREE.Color(col); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); g.setAttribute('aLit', new THREE.Float32BufferAttribute(new Float32Array(n).fill(lit), 1)); g.deleteAttribute('uv'); return g; };
@@ -28,9 +29,10 @@ export function buildBuildings(W, T, vis, col, inst) {
     const grid = new Map(), cell = 12, key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
   for (const b of W.buildings) { const xs = b.r[0].map((p) => p[0]), ys = b.r[0].map((p) => p[1]); for (let x = Math.floor((Math.min(...xs) - 1) / cell); x <= (Math.max(...xs) + 1) / cell; x++) for (let y = Math.floor((Math.min(...ys) - 1) / cell); y <= (Math.max(...ys) + 1) / cell; y++) { const k = `${x},${y}`; grid.has(k) ? grid.get(k).push(b) : grid.set(k, [b]); } }
   const topAt = (x, y, self) => { let t = -1e9; for (const b of grid.get(key(x, y)) || []) if (b !== self && b.top > t && inRing(x, y, b.r[0])) t = b.top; return t; };
+  const B = W.special.birecto, buried = (x, y, z) => { const ex = x - B.o[0], ey = y - B.o[1], c = Math.cos(B.a), s = Math.sin(B.a), u = ex * c + ey * s, d = ex * s - ey * c; return u > 5 && u < 11.8 && d > -3 && d < 12.2 && z < 5.7 + Math.min(1, (11.7 - d) / 10.8) * 4.8; }; // openings hidden by the church stairs
   const inPiazza = (x, y) => inRing(x, y, W.piazza);
   for (const b of W.buildings) {
-    const r = rng(b.s + 3), c = b.pal ? hex(['#dfa08e', '#e2c078', '#eee8da'][b.r[0][0][0] > 74 ? 2 : b.r[0][0][0] < 50 ? 1 : 0]) : WALLS[Math.floor(Math.pow(r(), b.t ? 1.75 : 1.3) * WALLS.length)], ring = b.r[0], holes = b.r.slice(1), area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+    const r = rng(b.s + 3), c = b.pal ? hex(['#dfa08e', '#e2c078', '#eee8da'][b.r[0][0][0] > 74 ? 2 : b.r[0][0][0] < 50 ? 1 : 0]) : (b.old ? OLD[Math.floor(r() * OLD.length)] : WALLS[Math.floor(Math.pow(r(), b.t ? 1.75 : 1.3) * WALLS.length)]), ring = b.r[0], holes = b.r.slice(1), area = Math.abs(ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
     const hull = THREE.ShapeUtils ? ring.every((p, i) => { const q = ring[(i + 1) % ring.length]; return (q[0] - p[0]) * (cy - p[1]) - (q[1] - p[1]) * (cx - p[0]) > .4; }) : false; // star-shaped about its centre
     let style = r() < .55 ? 'flat' : r() < .72 ? 'vault' : 'tile'; if (!hull || holes.length || area > 170) style = area > 260 && hull && !b.pal ? 'tile' : 'flat';
@@ -45,11 +47,11 @@ export function buildBuildings(W, T, vis, col, inst) {
       col.poly(ring, holes, wallTop, c, 0); }
     if (b.pal) for (const z of [b.top - .7, b.top - 4.2]) ring.forEach((a, i) => { const e = ring[(i + 1) % ring.length], l = Math.hypot(e[0] - a[0], e[1] - a[1]); if (l > 1) vis.box((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, z, z + .35, l, .5, Math.atan2(e[1] - a[1], e[0] - a[0]), hex('#efe6d6'), K.PLASTER); });
     // openings
-    const sc = SHUT[Math.floor(r() * SHUT.length)], dens = b.t ? 1 : .8, grand = b.pal || r() < .3;
+    const sc = b.old ? GREENS : SHUT[Math.floor(r() * SHUT.length)], dens = b.t ? 1 : .8, grand = b.pal || r() < .3;
     ring.forEach((a, i) => {
       const e = ring[(i + 1) % ring.length], dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy); if (l < 1.9) return; const ux = dx / l, uy = dy / l, nx = uy, ny = -ux, ang = Math.atan2(nx, -ny), n = Math.max(1, Math.floor(l / (2.7 + r() * .6)));
       for (let q = 0; q < n; q++) { const t = ((q + .5) / n) * l, x = a[0] + ux * t, y = a[1] + uy * t; const px = x + nx * .8, py = y + ny * .8, block = topAt(px, py, b); let gz = T.height(px, py); if (inPiazza(px, py)) gz = 4.62; let first = true;
-        for (let z = Math.max(gz, b.g) + .02; z < b.top - 2.3; z += 3.15) { const ground = first && z - gz < .5; first = false; if (block > z + .6) continue; if (b.zc && z < b.zc + .15) { if (z + 1.0 < b.zc || !ground) { continue; } }
+        for (let z = Math.max(gz, b.g) + .02; z < b.top - 2.3; z += 3.15) { const ground = first && z - gz < .5; first = false; if (block > z + .6 || buried(px, py, z)) continue; if (b.zc && z < b.zc + .15) { if (z + 1.0 < b.zc || !ground) { continue; } }
           const u = r(), f = [x + nx * .02, y + ny * .02];
           if (ground && !(b.zc && z < b.zc)) { if (inPiazza(px, py) || (gz < 7 && b.t && u < .4 && l > 3)) { if (l / n > 2.5) { inst.shop.push([...f, z, ang, null, r()]); continue; } } if (u < .42) { inst.door.push([...f, z, ang, sc, 0]); inst.surround.push([...f, z, ang, null, 0]); } else if (u < .75) inst.small.push([...f, z + 1.4, ang, null, r()]); continue; }
           if (b.zc && z < b.zc) continue; if (u > dens * .93) continue;

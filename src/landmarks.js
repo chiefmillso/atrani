@@ -68,16 +68,73 @@ function tower(vis, both, x, y, z) {
   oct(2.55, z + 19.7, z + 24.6, DK); oct(3.1, z + 24.4, z + 24.9, BR); oct(2.25, z + 24.9, z + 29, DK); oct(2.85, z + 28.9, z + 29.4, BR); oct(1.9, z + 29.4, z + 30.4, DK); vis.lathe(x, y, [[2.2, z + 30.4], [2.3, z + 30.7], [1.3, z + 31.6], [.2, z + 32.1], [.05, z + 32.2], [.05, z + 34.4], [0, z + 34.4]], 8, DK, K.STONE); vis.box(x, y, z + 33.4, z + 33.55, 1, .1, 0, IRON, K.PLAIN);
   for (let i = 0; i < 8; i++) { const a = i * .7854 + .3927; vis.box(x + Math.cos(a) * 2.34, y + Math.sin(a) * 2.34, z + 20.6, z + 23.4, .16, .95, a, i % 2 ? DARK : hex('#8d7154'), K.PLAIN); vis.box(x + Math.cos(a) * 2.06, y + Math.sin(a) * 2.06, z + 25.6, z + 28, .16, .85, a, DARK, K.PLAIN); for (const [r, q0, q1] of [[2.6, 19.7, 24.4], [2.3, 24.9, 28.9]]) { const e = i * .7854; vis.box(x + Math.cos(e) * r, y + Math.sin(e) * r, z + q0, z + q1, .4, .4, e, BR, K.STONE); } }
 }
+/** San Salvatore de' Birecto. Via dei Dogi passes under it in a vaulted tunnel; stairs beside the tunnel climb to the gate, with a terrace, clock and belfry above.
+ *  Local frame: u runs east along the front, d out towards the piazza (negative is into the building). */
 function birecto(s, vis, both, T) {
-  // white church at the head of the piazza, raised on a flight of steps
-  const z = 8.4; both((g) => g.prism(s.ring, 3, z + 9, WHITE, K.PLASTER, hex('#b9b2a4'), K.ROOF)); const a = [-10.36, 24.46], b = [.95, 27.15], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [Math.sin(ang), -Math.cos(ang)], at = (u, d) => [m[0] + Math.cos(ang) * u + n[0] * d, m[1] + Math.sin(ang) * u + n[1] * d];
-  const steps = 20; for (let i = 0; i < steps; i++) { const d = .3 + (steps - i) * .3, w = 5.2 + (steps - i) * .06, p = at(0, d / 2); vis.box(p[0], p[1], 4, 4.62 + ((i + 1) * (z - 4.62)) / steps, w, d, ang, hex('#a19a8d'), K.STEP); }
-  { const A = at(-2.9, 6.6), B = at(2.9, 6.6), C = at(2.9, 0), D = at(-2.9, 0); col4(both, vis, [...A, 4.62], [...B, 4.62], [...C, z + .02], [...D, z + .02]); }
-  const bx = (u, d, z0, z1, w, t, c, k) => { const p = at(u, d); vis.box(p[0], p[1], z0, z1, w, t, ang, c, k); };
-  bx(0, .15, z, z + 3.4, 2.7, .3, GREY, K.STONE); bx(0, .22, z, z + 2.9, 1.8, .3, hex('#46433a'), K.WOOD); for (const u of [-5, -2.6, 2.6, 5]) bx(u, .1, z, z + 8.4, .6, .28, CREAM, K.PLASTER); bx(0, .15, z + 8.4, z + 9, 11.6, .6, CREAM, K.PLASTER); bx(0, .06, z + 4.8, z + 6.9, 1.5, .1, DARK, K.PLAIN);
-  // clock gable and little belfry
-  bx(0, -.3, z + 9, z + 12.2, 4.4, .9, WHITE, K.PLASTER); bx(0, .2, z + 9.6, z + 11.3, 1.7, .1, hex('#f7f4ea'), K.PLAIN); bx(0, .27, z + 10.4, z + 11.15, .07, .05, DARK, K.PLAIN); bx(.25, .27, z + 10.4, z + 10.47, .5, .05, DARK, K.PLAIN); bx(-.85, -.3, z + 12.2, z + 14, .45, .8, WHITE, K.PLASTER); bx(.85, -.3, z + 12.2, z + 14, .45, .8, WHITE, K.PLASTER); bx(0, -.3, z + 14, z + 14.5, 2.5, 1, CREAM, K.PLASTER); const p = at(0, -.3); vis.lathe(p[0], p[1], [[.45, z + 12.7], [.3, z + 13.1], [.12, z + 13.6]], 10, IRON, K.PLAIN);
+  const C = Math.cos(s.a), S = Math.sin(s.a), at = (u, d, z) => { const p = [s.o[0] + C * u + S * d, s.o[1] + S * u - C * d]; if (z !== undefined) p.push(z); return p; };
+  const OLD = hex('#e2d4ba'), WASH = hex('#efece4'), BRONZE = hex('#1d5347'), TREAD = hex('#4f4c48'), RISER = hex('#f3efe6'), PL = K.PLASTER, G0 = 4.62, LAND = 9.38, TERR = 10.2, W = 11;
+  const bx = (g, u, d, z0, z1, w, t, c, k = PL) => { const p = at(u, d); g.box(p[0], p[1], z0, z1, w, t, s.a, c, k); };
+  // a wall in plane d pierced by one arch; `deep` adds the reveal and soffit behind it
+  const arch = (g, u0, u1, uc, hw, z0, zs, zc, zt, d, c, deep = 0, back = false) => {
+    const f = (p, q, r, t) => (back ? g.quad(q, p, t, r, c, PL) : g.quad(p, q, r, t, c, PL)); if (uc - hw > u0) f(at(u0, d, z0), at(uc - hw, d, z0), at(uc - hw, d, zt), at(u0, d, zt)); if (uc + hw < u1) f(at(uc + hw, d, z0), at(u1, d, z0), at(u1, d, zt), at(uc + hw, d, zt));
+    const N = 14, A = Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI * (1 - i / N); return [uc + Math.cos(t) * hw, zs + Math.sin(t) * (zc - zs)]; });
+    for (let i = 0; i < N; i++) { const [p, q] = [A[i], A[i + 1]]; f(at(p[0], d, p[1]), at(q[0], d, q[1]), at(q[0], d, zt), at(p[0], d, zt)); if (deep) g.quad(at(p[0], d, p[1]), at(p[0], d - deep, p[1]), at(q[0], d - deep, q[1]), at(q[0], d, q[1]), c, PL); }
+    if (deep) { g.quad(at(uc - hw, d, z0), at(uc - hw, d - deep, z0), at(uc - hw, d - deep, zs), at(uc - hw, d, zs), c, PL); g.quad(at(uc + hw, d - deep, z0), at(uc + hw, d, z0), at(uc + hw, d, zs), at(uc + hw, d - deep, zs), c, PL); }
+  };
+  const disc = (g, u, z, d, r, c, k = K.PLAIN, r0 = 0, n = 28) => { for (let i = 0; i < n; i++) { const p = (a, q) => at(u + Math.cos(a) * q, d, z + Math.sin(a) * q), a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; g.quad(p(a0, r0), p(a0, r), p(a1, r), p(a1, r0), c, k); } };
+  const bar = (g, u0, z0, u1, z1, w, d, c) => { const l = Math.hypot(u1 - u0, z1 - z0), x = -(z1 - z0) / l * w / 2, y = (u1 - u0) / l * w / 2; g.quad(at(u0 - x, d, z0 - y), at(u1 - x, d, z1 - y), at(u1 + x, d, z1 + y), at(u0 + x, d, z0 + y), c, K.PLAIN); };
+
+  // ---- tunnel ----
+  const UC = 4, HW = 2.4, R = s.road.map((p) => p.slice()); if (R[0][1] > R.at(-1)[1]) R.reverse(); const inside = R.filter((p) => S * (p[0] - s.o[0]) - C * (p[1] - s.o[1]) < -1.2);
+  const st = [[...at(UC, 0), G0], ...inside], n = st.length, spr = (i) => st[i][2] + 2.6 - .4 * i / (n - 1), crown = (i) => st[i][2] + 4.4 - .8 * i / (n - 1);
+  const across = (i) => { if (!i) return [C, S]; const a = st[Math.max(0, i - 1)], b = st[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return i === n - 1 ? [.953, .303] : [dy / l, -dx / l]; };
+  const M = 14, sec = st.map((c, i) => { const [ax, ay] = across(i), P = (u, z) => [c[0] + ax * u, c[1] + ay * u, z], hw = HW - .1 * Math.min(1, i); return [P(-hw, c[2] - .7), ...Array.from({ length: M + 1 }, (_, j) => { const t = Math.PI * (1 - j / M); return P(Math.cos(t) * hw, spr(i) + Math.sin(t) * (crown(i) - spr(i))); }), P(hw, c[2] - .7)]; });
+  both((g) => { for (let i = 0; i < n - 1; i++) for (let j = 0; j < sec[i].length - 1; j++) g.quad(sec[i][j], sec[i + 1][j], sec[i + 1][j + 1], sec[i][j + 1], hex('#cfc4ae'), PL); });
+  arch(vis, 0, 6.7, UC, HW, 3.8, spr(0), crown(0), TERR + .06, 0, OLD); both((g) => { if (g !== vis) arch(g, 0, 6.7, UC, HW, 3.8, spr(0), crown(0), TERR + .06, 0, OLD); });
+  const top = crown(n - 1) + .35; both((g) => { for (const r of s.low) r.forEach((p, i) => g.wall(p, r[(i + 1) % r.length], 3, top, OLD, PL)); g.prism(s.ring, top, 14.9, OLD, PL, hex('#b9b2a4'), K.ROOF); });
+  { const e = st[n - 1], [ax, ay] = across(n - 1), L = sec[n - 1]; for (let j = 0; j < L.length - 1; j++) vis.quad(L[j + 1], L[j], [L[j][0], L[j][1], top], [L[j + 1][0], L[j + 1][1], top], OLD, PL); for (const q of [-1, 1]) { const p = (u) => [e[0] + ax * u * q, e[1] + ay * u * q]; q > 0 ? vis.wall(p(HW + .5), p(HW - .1), 3, top, OLD, PL) : vis.wall(p(HW - .1), p(HW + .5), 3, top, OLD, PL); } }
+  bx(vis, UC, .06, 9.32, 9.98, .5, .14, hex('#b7a98e')); bx(vis, UC, .1, 9.4, 9.88, .3, .12, hex('#5f93a8'), K.PLAIN); { const p = at(UC, .14); vis.tri([...at(UC - .3, .1), 9.98], [...at(UC + .3, .1), 9.98], [...p, 10.3], hex('#b7a98e'), PL); }
+
+  // ---- terrace, stairs and their walls ----
+  both((g) => { g.quad(at(0, 0, TERR), at(6.7, 0, TERR), at(6.7, -3, TERR), at(0, -3, TERR), hex('#a89c86'), K.COBBLE); }); bx(vis, 3.35, .02, TERR - .02, TERR + .14, 6.7, .3, OLD);
+  const NS = 28, D0 = 11.7, D1 = .9, U0 = 7, U1 = 10.35, rise = (LAND - G0) / NS, run = (D0 - D1) / NS;
+  for (let i = 0; i < NS; i++) { const d = D0 - i * run, z = G0 + (i + 1) * rise; vis.quad(at(U0, d, z - rise), at(U1, d, z - rise), at(U1, d, z), at(U0, d, z), RISER, PL); vis.quad(at(U0, d, z), at(U1, d, z), at(U1, d - run - .02, z), at(U0, d - run - .02, z), TREAD, K.STEP); }
+  vis.quad(at(U0, D1, LAND), at(W, D1, LAND), at(W, -2.6, LAND), at(U0, -2.6, LAND), TREAD, K.STEP);
+  both((g) => { if (g !== vis) { g.quad(at(U0, D0, G0), at(U1, D0, G0), at(U1, D1, LAND), at(U0, D1, LAND), WHITE, 0); g.quad(at(U0, D1, LAND), at(W, D1, LAND), at(W, -2.6, LAND), at(U0, -2.6, LAND), WHITE, 0); }
+    for (const [a, b, h] of [[6.7, U0, .72], [U1, W, .5]]) { const zt = (d) => G0 + h + clamp01((D0 - d) / (D0 - D1)) * (LAND - G0), ds = [D0 + .35, D0, D1, 0]; g.quad(at(a, ds[0], 3.8), at(b, ds[0], 3.8), at(b, ds[0], zt(D0)), at(a, ds[0], zt(D0)), WASH, PL);
+      for (let i = 0; i < 3; i++) { const p = ds[i], q = ds[i + 1]; g.quad(at(a, p, zt(p)), at(b, p, zt(p)), at(b, q, zt(q)), at(a, q, zt(q)), WASH, PL); g.quad(at(a, q, 3.8), at(a, p, 3.8), at(a, p, zt(p)), at(a, q, zt(q)), WASH, PL); g.quad(at(b, p, 3.8), at(b, q, 3.8), at(b, q, zt(q)), at(b, p, zt(p)), WASH, PL); } } });
+
+  // ---- white gate house at the head of the stairs ----
+  const GU = 8.75; both((g) => { arch(g, 6.7, W, GU, .9, LAND, 11.2, 12, 12.95, 0, WASH, .45); g.quad(at(6.7, -3, TERR), at(6.7, 0, TERR), at(6.7, 0, 12.95), at(6.7, -3, 12.95), WASH, PL); g.quad(at(6.7, 0, 12.95), at(W, 0, 12.95), at(W, -3, 12.95), at(6.7, -3, 12.95), WASH, PL); });
+  bx(vis, 8.85, .02, 12.72, 12.98, 4.4, .3, WASH); bx(vis, 8.85, .02, 12.1, 12.2, 4.3, .14, WASH); for (const u of [7, 10.6]) bx(vis, u, .04, LAND, 12.1, .34, .12, WASH);
+  for (const u of [GU - 1.02, GU + 1.02]) bx(vis, u, .05, LAND, 11.2, .2, .14, WASH); vis.quad(at(7, -2.5, LAND), at(10.8, -2.5, LAND), at(10.8, -2.5, 12.6), at(7, -2.5, 12.6), hex('#8d887c'), PL); both((g) => { if (g !== vis) bx(g, GU, -.2, LAND, 12, 1.8, .1, WASH); });
+  { const d = -.2, GR = hex('#1f6f52'), IR = hex('#c9c8c0'); bar(vis, GU, LAND, GU, 11.98, .13, d + .02, GR); bar(vis, GU - .9, 11.05, GU + .9, 11.05, .12, d + .02, GR); bar(vis, GU - .9, LAND + .1, GU + .9, LAND + .1, .07, d, IR); bar(vis, GU - .9, 10.5, GU + .9, 10.5, .05, d, IR);
+    for (let i = -6; i <= 6; i++) if (i) bar(vis, GU + i * .135, LAND, GU + i * .135, 10.5 + (Math.abs(i) % 2) * .12, .028, d, IR); for (const q of [-1, 1]) for (const v of [-1, 1]) { disc(vis, GU + q * .28, 11.05 + v * .3, d, .2, GR, K.PLAIN, .165, 16); disc(vis, GU + q * .28, 11.05 + v * .3, d, .09, GR, K.PLAIN, .055, 12); disc(vis, GU + q * .64, 11.05 + v * .22, d, .15, GR, K.PLAIN, .118, 14); } }
+
+  // ---- church front behind the terrace: two big arches, the bronze door in the left one ----
+  both((g) => { arch(g, 0, 6.45, 3.35, 2.45, TERR, 12.2, 14.05, 14.95, -1.5, OLD, 1.5); arch(g, 6.45, W, 8.8, 1.95, 12.9, 12.92, 14.35, 14.95, -1.5, OLD, 1.5); g.quad(at(0, -2.98, TERR - .5), at(W, -2.98, TERR - .5), at(W, -2.98, 14.95), at(0, -2.98, 14.95), hex('#e9dfcb'), PL); g.quad(at(0, -1.5, 14.95), at(W, -1.5, 14.95), at(W, -3.2, 14.95), at(0, -3.2, 14.95), OLD, K.ROOF); });
+  bx(vis, W / 2, -1.45, 14.82, 15.02, W, .34, OLD);
+  { const u = 3, d = -2.95, z = TERR; bx(vis, u, d, z, z + 2.55, 1.5, .12, BRONZE, K.PLAIN); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) bx(vis, u - .54 + i * .36, d + .06, z + .12 + j * .4, z + .42 + j * .4, .27, .05, hex(j % 2 ? '#24604f' : '#1a4a40'), K.PLAIN); for (const q of [-1, 1]) { bx(vis, u + q * .95, d + .02, z, z + 2.65, .3, .22, hex('#cfc0a2')); bx(vis, u + q * .75, d + .05, z + 2.98, z + 3.16, .7, .3, hex('#cfc0a2')); bx(vis, u + q * .95, d + .05, z + 3.14, z + 3.32, .32, .3, hex('#cfc0a2')); } bx(vis, u, d + .05, z + 2.62, z + 2.95, 2.3, .28, hex('#cfc0a2')); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI / 2, b = (i + 1) / 8 * Math.PI / 2; vis.tri(at(10.3, -2.93, 13), at(10.3 - Math.cos(b) * 1.5, -2.93, 13 + Math.sin(b) * .95), at(10.3 - Math.cos(a) * 1.5, -2.93, 13 + Math.sin(a) * .95), DARK, K.PLAIN); }
+
+  // ---- clock tower ----
+  const U = 6.6, D = -2.9, F = D + 1.05, z = 15; bx(vis, U, D, z - .1, z + 4.3, 4.2, 2.1, OLD); bx(vis, U, D, z + 1.2, z + 1.36, 4.4, 2.3, OLD); bx(vis, U, D, z + 4.1, z + 4.3, 4.55, 2.45, OLD); bx(vis, U, D, z + 4.3, z + 4.44, 4.8, 2.7, CREAM);
+  for (const q of [-1.9, -1.42, 1.42, 1.9]) bx(vis, U + q, F + .02, z + 1.36, z + 4.1, .3, .12, OLD); bx(vis, U, F + .02, z + .25, z + 1, 2.1, .08, CREAM); for (const q of [-1.6, 1.6]) bx(vis, U + q, F + .02, z + .25, z + 1, .6, .08, CREAM);
+  const cz = z + 2.72; disc(vis, U, cz, F + .06, 1.14, CREAM, PL); disc(vis, U, cz, F + .09, 1.0, hex('#f4f2ec')); disc(vis, U, cz, F + .1, 1.0, hex('#8f897d'), K.PLAIN, .965);
+  for (let i = 0; i < 60; i++) { const a = i / 60 * 6.2832, c = Math.cos(a), q = Math.sin(a), h = i % 5 === 0; bar(vis, U + c * (h ? .66 : .9), cz + q * (h ? .66 : .9), U + c * (h ? .86 : .94), cz + q * (h ? .86 : .94), h ? .085 : .018, F + .105, hex('#3a3733')); }
+  bar(vis, U, cz, U - .47, cz - .27, .075, F + .12, DARK); bar(vis, U, cz - .1, U + .03, cz + .82, .05, F + .125, DARK); disc(vis, U, cz, F + .13, .07, DARK, K.PLAIN, 0, 12);
+
+  // ---- belfry ----
+  const bz = z + 4.44, B0 = D + .45; for (const [d, k] of [[B0, false], [B0 - .8, true]]) arch(vis, U - 1.2, U + 1.2, U, .66, bz, bz + 1.5, bz + 2.12, bz + 2.6, d, OLD, k ? 0 : .8, k);
+  vis.quad(at(U - 1.2, B0 - .8, bz), at(U - 1.2, B0, bz), at(U - 1.2, B0, bz + 2.6), at(U - 1.2, B0 - .8, bz + 2.6), OLD, PL); vis.quad(at(U + 1.2, B0, bz), at(U + 1.2, B0 - .8, bz), at(U + 1.2, B0 - .8, bz + 2.6), at(U + 1.2, B0, bz + 2.6), OLD, PL);
+  bx(vis, U, B0 - .4, bz + 2.55, bz + 2.72, 2.75, 1.1, CREAM); { const e = 1.38, zt = bz + 2.72, h = .62, f = B0 + .15, k = B0 - .95; vis.tri(at(U - e, f, zt), at(U + e, f, zt), at(U, f, zt + h), OLD, PL); vis.tri(at(U + e, k, zt), at(U - e, k, zt), at(U, k, zt + h), OLD, PL); vis.quad(at(U + e, f, zt), at(U + e, k, zt), at(U, k, zt + h), at(U, f, zt + h), CREAM, PL); vis.quad(at(U - e, k, zt), at(U - e, f, zt), at(U, f, zt + h), at(U, k, zt + h), CREAM, PL); }
+  for (const q of [-1, 1]) { bx(vis, U + q * .98, B0 + .03, bz, bz + 2.5, .24, .1, CREAM); bx(vis, U + q * 1.55, B0 - .3, bz, bz + .5, .75, .5, OLD); disc(vis, U + q * 1.52, bz + .52, B0 - .02, .38, OLD, PL); disc(vis, U + q * 1.52, bz + .52, B0, .34, CREAM, PL, .24, 18); disc(vis, U + q * 1.52, bz + .52, B0, .15, CREAM, PL, .07, 14); const p = at(U + q * 2.1, B0 - .3); vis.lathe(p[0], p[1], [[.17, bz], [.17, bz + .4], [.22, bz + .45], [.1, bz + .55], [.15, bz + .72], [0, bz + .95]], 8, OLD, PL); }
+  for (const q of [-.3, .3]) { const p = at(U + q, B0 - .4); vis.lathe(p[0], p[1], [[.25, bz + .75], [.2, bz + .85], [.14, bz + 1.1], [.05, bz + 1.2]], 10, IRON, K.PLAIN); } bx(vis, U, B0 - .4, bz + 1.2, bz + 1.27, 1.35, .07, IRON, K.PLAIN);
+
+  // tiled range behind the gate house
+  bx(vis, 9.6, -6.6, 14.8, 16.2, 2.8, 5.2, hex('#e7e1d4')); vis.quad(at(8.1, -3.8, 16.1), at(11.1, -3.8, 16.1), at(11.1, -9.3, 17.7), at(8.1, -9.3, 17.7), hex('#9c6a4c'), K.TILE); vis.quad(at(8.2, -9.2, 14.8), at(8.2, -4, 14.8), at(8.2, -4, 16.1), at(8.2, -9.2, 17.6), hex('#e7e1d4'), PL);
 }
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const col4 = (both, vis, a, b, c, d) => both((g) => { if (g !== vis) g.quad(a, b, c, d, WHITE, 0); });
 function ziro(s, vis, both, T) { const z = T.height(...s.c); both((g) => { g.lathe(...s.c, [[5.6, z - 5], [5, z + 4], [4.7, z + 15], [4.7, z + 15.8], [4, z + 15.8], [4, z + 14]], 28, hex('#a39a88'), K.STONE); g.poly(Array.from({ length: 28 }, (_, i) => [s.c[0] + Math.cos(i / 28 * 6.283) * 4.2, s.c[1] + Math.sin(i / 28 * 6.283) * 4.2]), [], z + 14.2, GREY, K.STONE); }); both((g) => { g.box(s.c[0] + 9, s.c[1] + 2, z - 6, z + 5, 9, 1, .5, hex('#a39a88'), K.STONE); g.box(s.c[0] - 9, s.c[1] + 4, z - 6, z + 4.5, 9, 1, -.6, hex('#a39a88'), K.STONE); }); }
 function bando(s, vis, both, T) { both((g) => g.prism(s.ring, s.z - 9, s.z + 6.5, WHITE, K.PLASTER, hex('#cfc9bc'), K.ROOF)); vis.box(s.c[0] + 5, s.c[1] - 3, s.z + 6.5, s.z + 9.6, 1.8, .7, .5, WHITE, K.PLASTER); }

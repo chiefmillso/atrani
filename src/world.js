@@ -18,13 +18,13 @@ export class Terrain {
   bounds(which) { const g = this.g[which]; return [g.x0, g.y0, g.x0 + (g.nx - 1) * g.step, g.y0 + (g.ny - 1) * g.step]; }
 }
 
-const STONE = hex('#9b9284'), PAVE = hex('#8d8880'), ASPH = hex('#55534f'), WALLC = hex('#d9d2c3'), IRON = hex('#23282a');
+const STONE = hex('#9b9284'), PAVE = hex('#8d8880'), BASALT = hex('#5f5d5a'), ASPH = hex('#55534f'), WALLC = hex('#d9d2c3'), IRON = hex('#23282a');
 
 /** Streets, stairs, sea road and its arches. `vis` is drawn, `col` is collision only (ramps instead of steps). */
 export function buildStreets(W, T, vis, col, inst) {
   for (const s of W.streets) {
     if (s.k === 'primary' && s.p[0][0] < -330) continue; if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
-    const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : PAVE, k = road ? K.ASPHALT : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
+    const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : s.n === 'Via dei Dogi' ? BASALT : PAVE, k = road ? K.ASPHALT : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
     const off = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
     const L = P.map((p, i) => [p[0] + off[i][0] * hw, p[1] + off[i][1] * hw, p[2]]), R = P.map((p, i) => [p[0] - off[i][0] * hw, p[1] - off[i][1] * hw, p[2]]);
     for (let i = 0; i < n - 1; i++) {
@@ -44,7 +44,7 @@ export function buildStreets(W, T, vis, col, inst) {
     }
   }
   for (const r of W.parking) for (const g of [vis, col]) { g.poly(r, [], 3.02, ASPH, K.ASPHALT); r.forEach((a, i) => g.wall(a, r[(i + 1) % r.length], .2, 3.02, STONE, K.STONE)); }
-  const pz = W.piazza; for (const g of [vis, col]) g.poly(pz, [], 4.62, hex('#99938a'), K.COBBLE);
+  const pz = W.piazza; for (const g of [vis, col]) g.poly(pz, [], 4.62, hex('#6b6864'), K.COBBLE);
   pz.forEach((a, i) => vis.wall(a, pz[(i + 1) % pz.length], 3.6, 4.62, STONE, K.STONE));
 }
 function parapet(a, b, G) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .05) return; const nx = (-dy / l) * .16, ny = (dx / l) * .16, z0 = Math.min(a[2], b[2]) - .3, h = .95; const p = (q, s) => [q[0] + nx * s, q[1] + ny * s, q[2] + h];
