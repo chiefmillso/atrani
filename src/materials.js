@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from './util.js';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13 };
 
 function noiseTexture() {
   const S = 256, out = new Uint8Array(S * S * 4);
@@ -28,7 +28,7 @@ export const shared = {
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
   const n = lamps.length, d = new Float32Array(n * 2 * 4);
-  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 34, 9, 15][l[5]], 0], (n + i) * 4); });
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8][l[5]], 0], (n + i) * 4); });
   const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
   const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -55,10 +55,10 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     vec4 ids = texelFetch(uLampGrid, ivec2(c.x*2+k/4,c.y),0); int m = k - (k/4)*4; float id = m==0?ids.x:m==1?ids.y:m==2?ids.z:ids.w; if (id<0.) break;
     vec4 a = texelFetch(uLampTex, ivec2(int(id),0),0), b = texelFetch(uLampTex, ivec2(int(id),1),0);
     vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
-    float front = a.w > 1.5 && a.w < 2.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
+    float front = a.w > .5 && a.w < 3.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
     float down = mix(.25,1.,smoothstep(-.35,.5,L.y));
     float at = b.z*front*down/(d2+.8)*max(0.,1.-d2/1150.);
-    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.74,.42) : vec3(1.,.66,.32);
+    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.70,.37) : vec3(1.,.65,.31);
     float nl = max(0.,dot(N,L)*.85+.15);
     sum += col*at*nl; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
   }
@@ -66,7 +66,7 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
 }`;
 
 const SURFACE = /* glsl */`
-int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRough = .9, sBump = 0.; vec4 nA = tri(WP,wn,.021), nB = mix(tri(WP,wn,.23), tri(WP.zyx*vec3(1.,1.3,1.)+7.,wn.zyx,.053), smoothstep(18.,110.,distance(cameraPosition,WP))), nC = tri(WP,wn,1.1); float id = 0.; vec3 base = diffuseColor.rgb;
+int kd = int(vKind+.5); vec3 wn = normalize(vWNor); vec3 WP = vWPos; float sRough = .9, sBump = 0.; vec4 nA = tri(WP,wn,.021), nB = mix(tri(WP,wn,.23), tri(WP.zyx*vec3(1.,1.3,1.)+7.,wn.zyx,.053), smoothstep(18.,110.,distance(cameraPosition,WP))), nC = mix(tri(WP,wn,1.1), tri(WP.zyx+3.,wn.zyx,.17), smoothstep(8.,45.,distance(cameraPosition,WP))); float id = 0.; vec3 base = diffuseColor.rgb;
 if (kd==0) { // lime plaster: sun-bleached, rain-streaked, damp at the foot
   vec2 uv = wallUV(WP,wn); float streak = texture2D(uNoise, vec2(uv.x*.09, uv.y*.012+nA.r*.1)).r*.6+texture2D(uNoise, vec2(uv.x*.21, uv.y*.02)).b*.4; float pat = smoothstep(.55,.75,nA.r);
   base *= mix(.86,1.06,nB.r); base = mix(base, base*vec3(.80,.77,.72), smoothstep(.52,.8,streak)*.5*step(abs(wn.y),.5)); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(1.02,.98,.92), pat*.35);
@@ -80,12 +80,13 @@ else if (kd==6) {
   float sl = 1.-wn.y; vec4 nD = tri(WP,wn,.0047); float strata = mix(texture2D(uNoise, vec2(WP.y*.045+nA.r*.35, .3+nD.g*.4)).r, tri(WP*vec3(1.,.16,1.),wn,.05).g, smoothstep(.25,.6,sl));
   vec3 rock = mix(vec3(.17,.155,.14), vec3(.50,.455,.39), smoothstep(.28,.72,strata*.62+nB.r*.38)); rock = mix(rock, vec3(.46,.29,.155), smoothstep(.5,.78,nA.g)*.6); rock *= mix(.62,1.12,nC.r); rock *= mix(.42,1.,smoothstep(.0,.09,abs(nB.b-.5))) * mix(.5,1.,smoothstep(.0,.05,abs(nA.b-.5))); rock = mix(rock, rock*.45, smoothstep(.5,.75,tri(WP*vec3(1.,.22,1.),wn,.019).b)); rock = mix(rock, vec3(.11,.105,.09), smoothstep(.62,.8,nB.g)*.55);
   vec3 green = mix(vec3(.03,.05,.014), vec3(.115,.135,.038), nB.r); green = mix(green, vec3(.19,.165,.075), smoothstep(.58,.88,nA.g)*.55); green *= mix(.55,1.2,nC.g); { float fd = smoothstep(300.,1500.,distance(cameraPosition,WP)); vec4 nE = texture2D(uNoise,WP.xz*.0011); green = mix(green, mix(vec3(.028,.045,.014),vec3(.16,.155,.062),smoothstep(.3,.75,nD.r*.5+nE.g*.5)), fd*.85); }
-  float g = smoothstep(.52,.30, sl + (nB.g-.5)*.5 + (nA.b-.5)*.35) * smoothstep(3.,9.,WP.y+nB.r*4.);
+  float g = smoothstep(.52,.30, sl + (nB.g-.5)*.5 + (nA.b-.5)*.35) * smoothstep(9.,19.,WP.y+nB.r*5.);
   base = mix(rock, green, g); { vec2 oq = (vec2(WP.x,-WP.z)-uOccBox.xy)/uOccBox.zw; float tw = smoothstep(.12,.34,texture2D(uOcc,oq).g)*step(0.,oq.x)*step(oq.x,1.)*step(0.,oq.y)*step(oq.y,1.); base = mix(base, vec3(.36,.335,.295)*mix(.6,1.15,nB.r)*mix(.8,1.1,nC.g), tw*.93); } base = mix(base, base*.38, smoothstep(1.3,.2,WP.y)); sBump = (nC.r*.05+nB.r*.25)*(1.-g*.5);
 } else if (kd==7) { float an = atan(wn.z,wn.x)*2.5465, zz = abs(fract(an)-.5)*1.5; float q = fract(WP.y*1.05+zz); vec3 g1 = vec3(.10,.27,.12), y1 = vec3(.62,.50,.13), w1 = vec3(.66,.68,.55); base = q<.42?g1:q<.72?y1:w1; vec2 tl = vec2(an*7., WP.y*4.2); tl.x += .5*mod(floor(tl.y),2.); vec2 tf = fract(tl); base *= mix(.55,1.,smoothstep(0.,.16,min(tf.x,1.-tf.x))*smoothstep(0.,.18,tf.y))*mix(.75,1.2,h21(floor(tl))); sRough=.3; }
 else if (kd==9) { base = vec3(.155,.13,.107); base *= mix(.75,1.15,nB.r)*mix(.8,1.2,nC.r); base = mix(base*.5, base, smoothstep(.15,.9,WP.y+nB.r*.3)); sBump = nC.r*.02; sRough = mix(.35,.95,smoothstep(.1,.7,WP.y)); }
 else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
 else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
+else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
 export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = false } = {}) {
@@ -96,12 +97,12 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'};${wind ? ' transformed.x += sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*.03*transformed.y;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : 'float sRough = roughness, sBump = 0.;'}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : (wind ? 'float sRough = roughness, sBump = 0.; { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g); }' : 'float sRough = roughness, sBump = 0.;')}`)
       .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - fade*sign(det)*(hx*r1+hy*r2)); }` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
-          float occ = 1.-inb*oc.g*.82*smoothstep(-1.,9.,oc.r-vWPos.y); reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
+          float occ = 1.-inb*oc.g*.82*smoothstep(-1.,9.,oc.r-vWPos.y); { float g = dot(reflectedLight.indirectDiffuse, vec3(.33)); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(g)*vec3(1.02,1.,.97), .5*(1.-uNight)); } reflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix); vec3 sp; vec3 ll = lampLight(vWPos, wN, normalize(cameraPosition-vWPos), roughnessFactor, sp);
           reflectedLight.directDiffuse += ll*diffuseColor.rgb; reflectedLight.directSpecular += sp*.4; }`);
   };

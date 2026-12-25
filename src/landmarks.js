@@ -7,6 +7,7 @@ export function buildLandmarks(W, T, vis, col, inst) {
   const both = (f) => { f(vis); f(col); };
   collegiata(W.special.collegiata, vis, both, T, inst); birecto(W.special.birecto, vis, both, T); ziro(W.special.ziro, vis, both, T); bando(W.special.bando, vis, both, T);
   { const d = W.special.duomo; both((g) => { g.prism(d.ring, d.z - 4, d.z + 15, CREAM, K.PLASTER, hex('#a8623f'), K.TILE); }); vis.box(d.c[0] + 26, d.c[1] + 16, d.z, d.z + 24, 7, 7, .15, WHITE, K.PLASTER); vis.lathe(d.c[0] + 26, d.c[1] + 16, [[2.6, d.z + 24], [2.6, d.z + 29], ...arc(2.6, d.z + 29, 6, 1.4)], 16, MAJG, K.MAJOLICA); }
+  { let q = 5; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (const [x, y, r] of W.searocks) boulder(vis, x, y, .1 + rnd() * .5, r, rnd, hex(['#7d766a', '#6a645a', '#8f887b'][Math.floor(rnd() * 3)])); }
   for (const l of W.groynes) both((g) => groyne(l, g)); for (const r of W.breakwaters) both((g) => rocks(r, g));
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -37,8 +38,9 @@ function collegiata(s, vis, both, T, inst) {
   // facade and tower
   facade(vis, 89.6, 15.1, z); col1(both, vis, 89.6, 15.1, z);
   tower(vis, both, 104.3, 12.6, z);
+  both((g) => g.poly([[76.5, 15], [107, 15], [107, 29], [76.5, 32]], [], z + .02, hex('#a29b8e'), K.COBBLE));
   // terrace railing over the sea
-  for (const [x0, y0, x1, y1] of [[107, 17, 107, 33], [76, 33.5, 107, 33.5]]) { const l = Math.hypot(x1 - x0, y1 - y0); V((x0 + x1) / 2, (y0 + y1) / 2, z - .2, z + 1, x0 === x1 ? .3 : l, x0 === x1 ? l : .3, WHITE); }
+  for (const [x0, y0, x1, y1] of [[107, 16, 107, 21.3]]) { const l = Math.hypot(x1 - x0, y1 - y0); V((x0 + x1) / 2, (y0 + y1) / 2, z - .2, z + 1, x0 === x1 ? .3 : l, x0 === x1 ? l : .3, WHITE); }
 }
 const col1 = (both, vis, x, y, z) => both((g) => { if (g !== vis) g.box(x, y + .4, z, z + 10, 23, 1.6, 0, WHITE, 0); });
 function lunette(g, x, y, z, r, s) { const n = 8, ring = (R, d, c) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI, b = (i + 1) / n * Math.PI; g.tri([x + s * d, y, z], [x + s * d, y - Math.cos(a) * R * s, z + Math.sin(a) * R], [x + s * d, y - Math.cos(b) * R * s, z + Math.sin(b) * R], c, K.PLAIN); } }; ring(r * 1.25, .04, WHITE); ring(r, .08, DARK); }
@@ -52,7 +54,7 @@ function facade(g, cx, y, z) {
   const f = (u, d, z0, z1, w, t, c, k = K.PLASTER) => g.box(cx + u, bulge(u) + d, z0, z1, w, t, 0, c, k);
   for (const u of [-11, -8.6, -5.1, -3.3, 3.3, 5.1, 8.6, 11]) { f(u, .1, z + 1, z + 7.91, .75, .4, WHITE); f(u, .16, z + 6.97, z + 7.57, 1, .55, WHITE); if (Math.abs(u) < 5.3) { f(u, .1, z + 8.34, z + 13.76, .7, .4, WHITE); f(u, .16, z + 13.07, z + 13.59, .95, .5, WHITE); } }
   for (const [u, w, h] of [[0, 2.5, 5], [-7, 1.7, 3.7], [7, 1.7, 3.7]]) { f(u, .15, z, z + h + .5, w + .95, .45, hex('#a49c8c'), K.STONE); f(u, .25, z, z + h, w, .4, GREEN, K.WOOD); f(u, .28, z, z + h, .06, .42, DARK, K.PLAIN); }
-  for (const s of [-1, 1]) for (const [a, b, r] of [[-.42, 0, .42], [.42, 0, .42], [0, .4, .42]]) f(s * 7 + a, .02, z + 5.42 + b - r * .8, z + 5.42 + b + r * .8, r * 1.7, .12, DARK, K.PLAIN);
+  for (const s of [-1, 1]) for (const [a, b, r] of [[-.45, -.1, .5], [.45, -.1, .5], [0, .42, .5]]) for (let i = 0; i < 14; i++) { const t = (v) => [cx + s * 7 + a + Math.cos(v) * r, bulge(s * 7) + .12, z + 5.7 + b + Math.sin(v) * r]; g.tri([cx + s * 7 + a, bulge(s * 7) + .12, z + 5.7 + b], t(((i + 1) / 14) * 6.2832), t((i / 14) * 6.2832), DARK, K.PLAIN); }
   f(0, .02, z + 9.63, z + 12.04, 1.5, .1, hex('#cfc7b6')); f(0, .12, z + 9.72, z + 11.35, .55, .3, WHITE); f(0, .12, z + 12.04, z + 12.38, 2.1, .4, WHITE); f(0, .1, z + 5.5, z + 7.05, 1.5, .4, hex('#ddd6c8'));
 }
 function tower(vis, both, x, y, z) {
