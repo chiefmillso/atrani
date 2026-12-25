@@ -76,12 +76,19 @@ for s in segs: s['n'] = [node(c) for c in s['pts']]
 _bt = [g for g, p in load('building') if g.intersects(box(-190, -40, 118, 262)) and dsm(np.array([g.centroid.x]), np.array([g.centroid.y]))[0] < 100]
 _cl = unary_union([g.buffer(9) for g in _bt]); _cl = max(getattr(_cl, 'geoms', [_cl]), key=lambda g: g.area).buffer(-7); shapely.prepare(_cl); print('town cluster', _cl.bounds, round(_cl.area))
 VAL = np.array([(60, 12, 4.6), (10, 14, 4.6), (-12, 46, 7), (-65, 93, 14), (-101, 128, 20), (-121, 161, 27), (-143, 209, 29), (-150, 260, 34)], float); _vl = LineString(VAL[:, :2]); _vc = np.r_[0, np.cumsum(np.hypot(*np.diff(VAL[:, :2], axis=0).T))]
+# The valley behind the town. GLO-30 fills the narrow gorge to 80-120 m, so it ended in a wall at the last houses; SRTM resolves the floor, climbing steadily from the lane's end
+# between two cliff faces, and Sentinel-2 images show fields and terraces all the way up it.
+GORGE = np.array([(-143, 209, 28), (-138, 240, 42), (-148, 270, 56), (-153, 303, 69), (-160, 337, 80), (-160, 370, 88), (-152, 407, 94), (-152, 450, 100), (-155, 490, 105), (-157, 540, 110), (-165, 593, 114), (-185, 640, 119.5)], float)
+_gl = LineString(GORGE[:, :2]); _gc = np.r_[0, np.cumsum(np.hypot(*np.diff(GORGE[:, :2], axis=0).T))]
+def gorge(x, y):
+    x, y = np.asarray(x, float), np.asarray(y, float); p = shapely.points(x, y); t = shapely.line_locate_point(_gl, p); d = shapely.distance(_gl, p); east = x > np.interp(t, _gc, GORGE[:, 0]); w = np.where(east, 48, 40)
+    return np.interp(t, _gc, GORGE[:, 2]) + np.where(east, .5, .28) * np.clip(d - 10, 0, w - 10) + 2.3 * np.maximum(0, d - w) + 12 * np.exp(-((x + 80) ** 2 + (y - 225) ** 2) / 900) + 4 * np.maximum(0, 214 - y)
 def settle(x, y, z_):
     p = shapely.points(x, y); w = np.clip(1 - shapely.distance(_cl, p) / 11, 0, 1); w = w * w * (3 - 2 * w)
     zt = np.interp(shapely.line_locate_point(_vl, p), _vc, VAL[:, 2]) + 14 + 10 * np.clip((np.asarray(x, float) - 45) / 30, 0, 1)
     # the Carmine and its steps come down with the houses below them, easing out into the hillside behind
     v = np.clip((52 - shapely.distance(LineString([(-79, 186), (-82, 215)]), p)) / 40, 0, 1); v = 20 * v * v * (3 - 2 * v)
-    return z_ - np.maximum(np.maximum(0, z_ - zt) * .5 * w, np.minimum(v, np.maximum(0, z_ - 45)))
+    return np.minimum(z_ - np.maximum(np.maximum(0, z_ - zt) * .5 * w, np.minimum(v, np.maximum(0, z_ - 45))), gorge(x, y))
 N = len(nid); P = np.array(list(nid)); base = settle(P[:, 0], P[:, 1], dsm(P[:, 0], P[:, 1]))
 # ANCHOR heights (lon, lat, z)
 ANCH = [(14.60883, 40.63592, 4.6, 0), (14.60908, 40.63596, 4.7, 0), (14.60876, 40.63600, 4.6, 0), (14.60877, 40.63582, 4.0, 0),
@@ -290,9 +297,9 @@ blds = unary_union([g for g, p in load('building') if g.intersects(core) and not
 lanes = unary_union([s['g'] for s in open_streets])
 clear = np.minimum(shapely.distance(blds, shapely.points(X, Y)), shapely.distance(lanes, shapely.points(X, Y)))
 # hillsides that photographs show as stepped lemon terraces: above the west side of town, round the Carmine, and under the eastern cliff
-TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(34, 62), (60, 50), (110, 70), (142, 110), (140, 212), (92, 214), (52, 130)])]); shapely.prepare(TERRZ)
+TERRZ = unary_union([Polygon([(-62, -104), (-60, -40), (-72, 20), (-96, 70), (-128, 120), (-150, 190), (-228, 200), (-232, 40), (-205, -60), (-130, -110)]), Polygon([(-118, 168), (-60, 150), (-20, 190), (-50, 260), (-120, 300), (-160, 250)]), Polygon([(34, 62), (60, 50), (110, 70), (142, 110), (140, 212), (92, 214), (52, 130)]), Polygon([(-176, 232), (-100, 232), (-98, 300), (-112, 392), (-196, 392), (-188, 300)])]); shapely.prepare(TERRZ)
 def TERR(X, Y): return shapely.contains_xy(TERRZ, X, Y)
-def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)), 178, np.where((X < -58) & (Y < 60), 128, np.where(X > 20, 58, 92)))   # mapped orchards run right up the slope
+def TTOP(X, Y): return np.where(((X > -212) & (X < -128) & (Y > 48) & (Y < 180)), 178, np.where((X < -58) & (Y < 60), 128, np.where(X > 20, 58, np.where(Y > 232, 126, 92))))   # mapped orchards run right up the slope
 def cliffs(H, X, Y, clear):
     # GLO-30 smears sheer limestone faces into 45 degree slopes; photographs show near-vertical walls between shelves
     gy, gx = np.gradient(H, abs(Y[1, 0] - Y[0, 0])); sl = np.clip((np.hypot(gx, gy) - .45) / .35, 0, 1)
@@ -547,13 +554,14 @@ rock_f = np.concatenate([rock_f, hf_ + len(rock_v)]); rock_v = np.concatenate([r
 print('voxel cliffs', len(rock_v), 'vertices', len(rock_f), 'triangles', len(ledge), 'ledge plants')
 
 X2, Y2 = grid(-1200, -960, 1360, 960, 10.0); s2, ds2, dl2 = seafloor(X2, Y2, 10.0)
-T2 = np.maximum(dsm(X2, Y2, 3), 1.2); st2 = np.clip((np.hypot(*np.gradient(T2, 10)) - .4), 0, 1)
+T2 = np.maximum(np.minimum(dsm(X2, Y2, 3), np.where(Y2 > 212, gorge(X2, Y2), 1e4)), 1.2); st2 = np.clip((np.hypot(*np.gradient(T2, 10)) - .4), 0, 1)
 T2 += st2 * fbm(X2, Y2, 70) * 5 * np.minimum(1, dl2 / 50); T2 = np.maximum(T2, 1.2); T2[s2] = -np.minimum(1.5 + ds2[s2] * .11, 40)
 for s in highway:   # a shelf for the coast road where it leaves the fine grid
     q_ = np.asarray(s['pts'])
     if not s['cov'] and q_[:, 0].max() < -115 and q_[:, 0].min() > -380 and q_[:, 1].max() < -160:
         l_ = LineString(q_); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(q_, axis=0).T))]; p_ = shapely.points(X2, Y2); d_ = shapely.distance(l_, p_); r_ = np.interp(shapely.line_locate_point(l_, p_), c_, s['z']); m = (d_ < 13) & (~s2 | (d_ < 6)); T2[m] = r_[m] - .6; m = (d_ >= 13) & (d_ < 40) & ~s2; T2[m] = np.minimum(T2[m], r_[m] + (d_[m] - 9) * 1.5)
 X3, Y3 = grid(-7000, -4500, 11000, 8000, 45.0); T3 = dsm(X3, Y3, 1); T3 = np.where(T3 < .6, -30, T3)
+_e = np.clip(np.minimum(np.minimum(X2 + 1200, 1360 - X2), np.minimum(Y2 + 960, 960 - Y2)) / 110, 0, 1); _f = map_coordinates(T3, [(Y2 + 4500) / 45, (X2 + 7000) / 45], order=1); T2 = np.where((T2 > 1) & (_f > 1), T2 * _e + (_f + .5) * (1 - _e), T2)   # the two grids meet at the same height
 bio = b''
 def blob(M, X, Y, st):
     global bio
@@ -678,6 +686,7 @@ for s in sorted(segs, key=lambda s: -s['w']):
         p = L.interpolate(t); zz = float(np.interp(t, cum, s['z']))
         if not far_enough(p.x, p.y, zz + 3, gap): continue
         q = L.interpolate(min(t + .5, L.length)); o = L.interpolate(max(0, t - .5)); d = np.array([q.x - o.x, q.y - o.y]); d /= np.hypot(*d) + 1e-9; nrm = np.array([-d[1], d[0]])
+        if s is tunnel: continue   # its lamps hang on the walls, above the doorways
         if s['cov']:
             lamps.append([p.x, p.y, zz + (5.85 if s['cls'] == 'primary' else 2.95 if s is mermaid else 2.45), 0, 0, 2]); continue
         if s['cls'] in ('primary', 'tertiary') or s['bridge']:

@@ -11,9 +11,9 @@ export function atmosphere(el) { let i = 0; while (i < KF.length - 2 && el > KF[
 
 export class Sky {
   constructor() {
-    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: new THREE.Vector3(.35, .42, .62).normalize() }, uNight: { value: 0 }, uDisc: { value: 1 }, uTime: { value: 0 }, uTown: { value: 0 } };
+    this.u = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: new THREE.Vector3(.35, .42, .62).normalize() }, uNight: { value: 0 }, uDisc: { value: 1 }, uTime: { value: 0 }, uTown: { value: 0 }, uTurn: { value: 0 } };
     const m = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position = p.xyww; }`,
-      fragmentShader: `varying vec3 vD; uniform vec3 uZen,uHor,uGlow,uSun,uMoon; uniform float uNight,uDisc,uTime;
+      fragmentShader: `varying vec3 vD; uniform vec3 uZen,uHor,uGlow,uSun,uMoon; uniform float uNight,uDisc,uTime,uTurn;
       float h(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); } float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n2(p); p=p*2.03+7.; a*=.5; } return s; }
       void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); float s=max(dot(d,uSun),0.);
@@ -21,7 +21,9 @@ export class Sky {
         c = mix(c,uGlow,az*exp(-y*6.5)*.72*(1.-uNight*.6)); c += uGlow*(pow(s,9.)*.16+pow(s,90.)*.45)*uDisc;
         vec2 q=d.xz/(d.y+.16)*1.1; float cl = smoothstep(.52,.92,fb(q*vec2(1.9,2.7)+fb(q*1.3)*1.4+uTime*.002)); vec3 cc = mix(uHor*1.12+uGlow*.22, uGlow*1.35, pow(s,3.)*.7); c = mix(c,cc,cl*.5*smoothstep(.02,.3,d.y)*(1.-uNight*.75));
         c += uDisc*smoothstep(.99985,.99993,s)*uGlow*24.;
-        if(uNight>.02){ vec3 g=floor(d*210.); float r=h(g); vec3 f=fract(d*210.)-.5; c += uNight*uNight*step(.9965,r)*smoothstep(.42,.0,length(f))*(.35+.9*h(g+3.))*mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+9.))*smoothstep(.02,.22,d.y)*(1.-cl);
+        if(uNight>.02){ vec3 ax=vec3(0.,.65124,-.75887); float ct=cos(uTurn), sn=sin(uTurn); vec3 e=d*ct+cross(ax,d)*sn+ax*dot(ax,d)*(1.-ct); // the sphere of stars turns about the pole
+          vec3 g=floor(e*210.); float r=h(g), ph=h(g+5.); vec3 f=fract(e*210.)-.5; float tw=1.+mix(.75,.3,smoothstep(.1,.7,d.y))*sin(uTime*(.7+2.1*ph)+ph*60.)*(.6+.4*sin(uTime*.43+ph*25.));
+          c += uNight*uNight*tw*step(.9965,r)*smoothstep(.42,.0,length(f))*(.35+.9*h(g+3.))*mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+9.))*smoothstep(.02,.22,d.y)*(1.-cl);
           float mo=dot(d,uMoon); c += uNight*(smoothstep(.99990,.99994,mo)*vec3(2.6,2.5,2.2) + pow(max(mo,0.),220.)*.09*vec3(.8,.9,1.)); }
         gl_FragColor=vec4(max(c,0.),1.); }` });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;

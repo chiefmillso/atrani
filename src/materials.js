@@ -23,14 +23,14 @@ function noiseTexture() {
 }
 
 export const shared = {
-  uNoise: { value: noiseTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 },
+  uNoise: { value: noiseTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
   uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 },
 };
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
   const n = lamps.length, d = new Float32Array(n * 2 * 4);
-  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8, 3.2][l[5]], 0], (n + i) * 4); });
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [13, 24, 9, 15, 8, 3.2, 4.6][l[5]], 0], (n + i) * 4); });
   const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
   const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {

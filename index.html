@@ -13,6 +13,7 @@
   <aside id="card" aria-live="polite" hidden><h2></h2><p></p></aside>
   <div id="hint" aria-live="polite"></div>
   <canvas id="map" width="380" height="380" aria-label="Map. Click to travel."></canvas>
+  <button id="mapopen" title="Open the full map (M)">Expand map</button>
   <footer>
     <div class="seg" role="group" aria-label="How you move"><button data-mode="walk">On foot</button><button data-mode="boat">Boat</button><button data-mode="fly">Fly</button></div>
     <label class="time"><output id="clock"></output><input id="hour" type="range" min="0" max="24" step="0.05" aria-label="Time of day"></label>
@@ -22,6 +23,7 @@
     <button id="invert" aria-pressed="false" title="Invert vertical mouse look (I)">Mouse Y normal</button>
     <button id="sound" aria-pressed="true">Sound on</button>
   </footer>
+  <div id="bigmap" role="dialog" aria-modal="true" aria-label="Map of Atrani" hidden><canvas tabindex="0"></canvas><p>Click where you want to go. Drag to move the map, scroll or pinch to zoom.</p><output></output><div class="tools"><button data-z="1.5" aria-label="Zoom in">+</button><button data-z="0.667" aria-label="Zoom out">−</button><button data-close>Close map</button></div></div>
   <div id="stick" aria-hidden="true"><i></i></div>
 </div>
 <div id="intro">
@@ -29,7 +31,7 @@
   <p id="lede">The smallest town in Italy, between two cliffs on the Amalfi Coast. Walk its stairs, or see it from the water.</p>
   <div id="load"><i></i></div>
   <div id="starts" hidden><button data-start="boat">Start at sea</button><button data-start="walk">Start in the piazza</button></div>
-  <p class="keys">Move with WASD or arrows, look with the mouse, hold Shift to go faster. Press E to board or leave the boat, H to hide the controls, I to invert the mouse up and down.</p>
+  <p class="keys">Move with WASD or arrows, look with the mouse, hold Shift to go faster. Press E to board or leave the boat, M for the full map, H to hide the controls, I to invert the mouse up and down.</p>
   <p class="src">Built from Overture Maps and OpenStreetMap data and the Copernicus GLO-30 terrain model. Building heights, facades and interiors are approximations.</p>
   <p class="build">Updated <time id="built" datetime="%BUILD_ISO%">%BUILD_TEXT%</time></p>
 </div>
