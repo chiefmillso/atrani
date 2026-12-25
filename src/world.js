@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Soup, hex, inRing, clamp } from './util.js';
+import { Soup, hex, inRing, clamp, rng } from './util.js';
+import { steps, edges } from './stairs.js';
 import { K } from './materials.js';
 
 export class Terrain {
@@ -29,7 +30,7 @@ export function buildStreets(W, T, vis, col, inst) {
     for (const s of flights) for (const [e, f] of [[s.p[0], s.p[1]], [s.p.at(-1), s.p.at(-2)]]) { if (Math.hypot(e[0] - c[0], e[1] - c[1]) > .2 || Math.abs(e[2] - c[2]) > .3 || e[2] - f[2] < .12) continue; const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1, side = (p) => ((p[0] - c[0]) * (f[0] - e[0]) + (p[1] - c[1]) * (f[1] - e[1])) / l - .02;
       q = q.flatMap((p, i) => { const n = q[(i + 1) % q.length], a = side(p), b = side(n), o = a <= 0 ? [p] : []; if (a * b < 0) o.push([p[0] + (n[0] - p[0]) * a / (a - b), p[1] + (n[1] - p[1]) * a / (a - b)]); return o; }); }
     return q; };
-  const town = (s) => s.p[0][0] > -110 && s.p[0][0] < 40 && s.p[0][1] > 28 && s.p[0][1] < 180;
+  const rs = rng(71);
   for (const s of W.streets) {
     if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
     const road = ['primary', 'secondary', 'tertiary'].includes(s.k), c = road ? ASPH : s.n === 'Via dei Dogi' ? BASALT : PAVE, k = road ? K.ASPHALT : s.n === 'Via dei Dogi' || s.n === 'Piazzale Europa' ? K.SLAB : K.COBBLE, hw = s.w / 2, P = s.p, n = P.length;
@@ -39,10 +40,7 @@ export function buildStreets(W, T, vis, col, inst) {
       col.quad(R[i], R[i + 1], L[i + 1], L[i], c, k);
       const dz = P[i + 1][2] - P[i][2], len = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
       if (s.k === 'steps' && Math.abs(dz) > .12) {
-        const m = Math.max(1, Math.min(Math.round(Math.abs(dz) / .17), Math.ceil(len / .16))), mix = (A, B, t, z) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, z];
-        for (let q = 0; q < m; q++) { const t0 = q / m, t1 = (q + 1) / m, z = P[i][2] + dz * (dz > 0 ? t1 : t0) , zp = z - Math.abs(dz) / m; const a = mix(R[i], R[i + 1], t0, z), b = mix(R[i], R[i + 1], t1, z), d = mix(L[i], L[i + 1], t1, z), e = mix(L[i], L[i + 1], t0, z);
-          vis.quad(a, b, d, e, PAVE, K.STEP); if (dz > 0) vis.wall(e, a, zp, z, PAVE, K.STEP); else vis.wall(b, d, zp, z, PAVE, K.STEP); const low = (p, sg) => Math.min(zp - .4, T.height(p[0] + off[i][0] * sg * .5, p[1] + off[i][1] * sg * .5) - .3), zr = s.deep ? 2.6 : s.el ? zp - .3 : low(a, -1), zl = s.deep ? 2.6 : s.el ? zp - .3 : low(e, 1); vis.wall(a, b, zr, z, s.deep ? STONE : WALLC, s.deep ? K.STONE : K.PLASTER); vis.wall(d, e, zl, z, s.deep ? STONE : WALLC, s.deep ? K.STONE : K.PLASTER); }
-        if (town(s)) for (const [E, sg] of [[R, -1], [L, 1]]) { const a = E[i], b = E[i + 1], x = (a[0] + b[0]) / 2 + off[i][0] * sg * .7, y = (a[1] + b[1]) / 2 + off[i][1] * sg * .7; if (T.height(x, y) < Math.min(a[2], b[2]) - .7 && ![.05, .35, .65, .95].some((f) => gate(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, s))) parapet(a, b, [vis]); }
+        steps(vis, T, s, R[i], R[i + 1], L[i], L[i + 1], off[i], dz, rs); edges(W, vis, T, s, i, L, R, off[i], gate);
       } else { vis.quad(R[i], R[i + 1], L[i + 1], L[i], c, k); if (!s.br) { const lo = Math.min(P[i][2], P[i + 1][2]); const dp = s.k === 'primary' && !s.cov ? 7 : s.n === 'Via dei Dogi' || s.n === 'Piazzale Europa' ? 1.6 : .9; vis.wall(R[i], R[i + 1], lo - dp, lo, STONE, K.STONE); vis.wall(L[i + 1], L[i], lo - dp, lo, STONE, K.STONE); } }
     }
     if (s.k === 'primary' && !s.br) for (let i = 0; i < n - 1; i++) { const q = (j, o, h = .02) => [P[j][0] + off[j][0] * o, P[j][1] + off[j][1] * o, P[j][2] + h], LN = hex('#cfccc4'); for (const o of [-hw + .3, hw - .42]) vis.quad(q(i, o), q(i + 1, o), q(i + 1, o + .12), q(i, o + .12), LN, K.ASPHALT); if (i % 2) vis.quad(q(i, -.06), q(i + 1, -.06), q(i + 1, .06), q(i, .06), LN, K.ASPHALT); }
