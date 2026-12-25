@@ -16,7 +16,7 @@ export function buildLandmarks(W, T, vis, col, inst) {
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) { let e = 1e9; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.min(1, Math.max(0, ((a - p[0]) * dx + (b - p[1]) * dy) / (dx * dx + dy * dy))); e = Math.min(e, Math.hypot(a - p[0] - dx * t, b - p[1] - dy * t)); }); // a ridge about 2.5 m clear of the sea
-      boulder(g, a, b, Math.min(1.7, -1 + e * .62) + (rnd() - .5) * .7, 1.15 + rnd() * .75, rnd, hex(['#c9c0b1', '#b5ab9c', '#d6cec0', '#a69d8f'][Math.floor(rnd() * 4)]), K.BLOCK); } } }
+      boulder(g, a, b, Math.min(1.7, -1 + e * .62) + (rnd() - .5) * .7, (.75 + rnd() ** 1.6 * 1.35), rnd, hex(['#aaa294', '#938b7e', '#bdb5a6', '#7f786c'][Math.floor(rnd() * 4)]), K.BLOCK); } } }
 /** The sailors' monument: a rusted Admiralty-pattern anchor upright on the rock, its stock folded down and leaning towards the sea. */
 function anchor([X, Y, Z], vis, col) {
   const RUST = hex('#5b3226'), RUSTD = hex('#43261e'), A = 4.0, d = [Math.cos(A), Math.sin(A)], n = [-d[1], d[0]], P = (u, v, h) => [X + d[0] * u + n[0] * v, Y + d[1] * u + n[1] * v, Z + h]; // u runs along the arms, positive to seaward
@@ -67,7 +67,7 @@ function riverMouth(W, vis, both) {
 const ICO = new THREE.IcosahedronGeometry(1, 1).attributes.position.array;
 /** Irregular quarried block: a ball cut by random planes, stretched and turned. */
 function boulder(g, x, y, z, r, rnd, c, k = K.ROOF) {
-  const N = Array.from({ length: 9 }, () => { const w = rnd() * 2 - 1, a = rnd() * 6.283, h = Math.sqrt(1 - w * w); return [h * Math.cos(a), h * Math.sin(a), w, .58 + rnd() * .3]; }), a = rnd() * 6.283, ca = Math.cos(a), sa = Math.sin(a), sx = r * (1.1 + rnd() * .55), sy = r * (.85 + rnd() * .4), sz = r * (.75 + rnd() * .35);
+  const N = Array.from({ length: k === K.BLOCK ? 7 : 9 }, () => { const w = rnd() * 2 - 1, a = rnd() * 6.283, h = Math.sqrt(1 - w * w); return [h * Math.cos(a), h * Math.sin(a), w, .5 + rnd() * .34]; }), a = rnd() * 6.283, ca = Math.cos(a), sa = Math.sin(a), sx = r * (1.1 + rnd() * .55), sy = r * (.85 + rnd() * .4), sz = r * (.75 + rnd() * .35);
   const at = (i) => { const u = ICO[i], v = ICO[i + 1], w = ICO[i + 2]; let k = 1; for (const n of N) { const d = u * n[0] + v * n[1] + w * n[2]; if (d > .01) k = Math.min(k, n[3] / d); } const X = u * k * sx, Y = v * k * sy; return [x + X * ca - Y * sa, y + X * sa + Y * ca, z + w * k * sz]; };
   for (let i = 0; i < ICO.length; i += 9) g.tri(at(i), at(i + 3), at(i + 6), c, k);
 }
