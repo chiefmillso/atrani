@@ -79,7 +79,9 @@ VAL = np.array([(60, 12, 4.6), (10, 14, 4.6), (-12, 46, 7), (-65, 93, 14), (-101
 def settle(x, y, z_):
     p = shapely.points(x, y); w = np.clip(1 - shapely.distance(_cl, p) / 11, 0, 1); w = w * w * (3 - 2 * w)
     zt = np.interp(shapely.line_locate_point(_vl, p), _vc, VAL[:, 2]) + 14 + 10 * np.clip((np.asarray(x, float) - 45) / 30, 0, 1)
-    return z_ - np.maximum(0, z_ - zt) * .5 * w
+    # the Carmine and its steps come down with the houses below them, easing out into the hillside behind
+    v = np.clip((52 - shapely.distance(LineString([(-79, 186), (-82, 215)]), p)) / 40, 0, 1); v = 20 * v * v * (3 - 2 * v)
+    return z_ - np.maximum(np.maximum(0, z_ - zt) * .5 * w, np.minimum(v, np.maximum(0, z_ - 45)))
 N = len(nid); P = np.array(list(nid)); base = settle(P[:, 0], P[:, 1], dsm(P[:, 0], P[:, 1]))
 # ANCHOR heights (lon, lat, z)
 ANCH = [(14.60883, 40.63592, 4.6, 0), (14.60908, 40.63596, 4.7, 0), (14.60876, 40.63600, 4.6, 0), (14.60877, 40.63582, 4.0, 0),
@@ -689,7 +691,7 @@ for t in (1.6, 4.4, 7.2):
     q, q1 = bl.interpolate(t), bl.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]) / .3; zz = float(np.interp(q.y, *zip(*sorted((float(a[1]), float(b)) for a, b in zip(beachway['pts'], beachway['z'])))))
     for sg in (-1, 1): o = np.array([d[1], -d[0]]) * sg; lamps.append([q.x + o[0] * 2.12, q.y + o[1] * 2.12, zz + .12, *o, 5])
 lamps = [l for l in lamps if not (yard.buffer(1).contains(Point(l[0], l[1])) and l[2] > 26) and not (td_ := Point(l[0], l[1])).distance(tl_) < 6.5 or l[5] == 2]
-lamps += [[106.1, 19.7, 26.95 + 4.1, 1, 0, 1], [106.1, 26.3, 26.95 + 4.1, 1, 0, 1], [83.4, 17.9, 31.6, 0, 1, 2], [96.4, 18.2, 31.6, 0, 1, 2], [-75.3, 214.3, 86.6, -.7, .7, 0], [-51.2, -111.8, 12.7 + 4.1, 0, 1, 1]]
+lamps += [[106.1, 19.7, 26.95 + 4.1, 1, 0, 1], [106.1, 26.3, 26.95 + 4.1, 1, 0, 1], [83.4, 17.9, 31.6, 0, 1, 2], [96.4, 18.2, 31.6, 0, 1, 2], [-75.3, 214.3, 66.6, -.7, .7, 0], [-51.2, -111.8, 12.7 + 4.1, 0, 1, 1]]
 lamps = [[round(float(v), 2) for v in l] for l in lamps]
 print('lamps', len(lamps))
 
