@@ -2529,5 +2529,11 @@
   "wx-rain-piazza": {"mode": "walk", "at": [13.5, 12.5, 4.7], "look": [-4, 4, 7], "t": 16, "wx": "rain"},
   "wx-overcast-air": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 15, "wx": "overcast"},
   "wx-storm-open": {"mode": "boat", "at": [150, -330], "look": [320, -420, 2], "t": 16, "wx": "storm"},
-  "wx-storm-night": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 19.6, "wx": "storm"}
+  "wx-storm-night": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 19.6, "wx": "storm"},
+  "int-gold-natural": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 18.4, "int": "natural"},
+  "int-gold-rich": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 18.4, "int": "rich"},
+  "int-gold-vivid": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 18.4, "int": "vivid"},
+  "int-night-natural": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "natural"},
+  "int-night-rich": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "rich"},
+  "int-night-vivid": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "vivid"}
 }
