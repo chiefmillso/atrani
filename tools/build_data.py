@@ -354,9 +354,9 @@ shore = (~sea) & (dl <= ST * 1.01) & np.isnan(fix); fix[shore] = .1 + dl[shore] 
 def on_deck(x): i = next(i for i in range(len(deck) - 1) if deck[i, 0] <= x < deck[i + 1, 0] and deck[i, 1] < 9); return cum_deck[i] + (cum_deck[i + 1] - cum_deck[i]) * (x - deck[i, 0]) / (deck[i + 1, 0] - deck[i, 0])
 def seaside(t, off):
     a, b = (np.array(DL.interpolate(v).coords[0]) for v in (t - .5, t + .5)); d = (b - a) / np.hypot(*(b - a)); n = np.array([d[1], -d[0]]); return (a + b) / 2 + n * off
-RAMP = [(on_deck(64.5), 4.0), (on_deck(89.5), 4.4), (on_deck(107.5), 3.7)]; QZ = 2.9
-quay_out = [(56.5, -13.2), (57.5, -15.4), (60.8, -15.9), (63.5, -20), (68, -25), (72.5, -29.5), (76.5, -33.5), (80, -38.5), (85, -40.6), (94, -39.4), (102.5, -37), (109.5, -27.5), (117.5, -16.5), (123.6, -7), (123.2, 1)]
-quay = Polygon(quay_out + [tuple(seaside(t, -.6)) for t in np.arange(on_deck(121.4), on_deck(61.5), -1.5)]).buffer(0); quay = max(getattr(quay, 'geoms', [quay]), key=lambda g: g.area)
+RAMP = [(on_deck(64.5), 4.0), (on_deck(84), 4.2), (on_deck(99.5), 4.4)]; QZ = 2.9
+quay_out = [(56.5, -13.2), (57.5, -15.4), (60.8, -15.9), (63.5, -20), (68, -25), (72.5, -29.5), (76.5, -33.5), (80, -38.5), (85, -40.6), (93, -39.6), (99, -37.2), (103, -32.5), (105.2, -27.5)]
+quay = Polygon(quay_out + [tuple(seaside(t, -.6)) for t in np.arange(on_deck(105.5), on_deck(61.5), -1.5)]).buffer(0); quay = max(getattr(quay, 'geoms', [quay]), key=lambda g: g.area)
 spit = LineString([(80, -44.5), (74, -52), (66, -61.5)])
 beach = unary_union([beach, Polygon([(52, -39), (68, -22), (74, -29), (81, -38), (81, -44), (75, -50), (66, -47), (60, -41)]).difference(ocean.buffer(.1))]).buffer(0)
 beaches = [b.union(beach.intersection(box(50, -52, 84, -20))).buffer(.05) if b.intersects(box(50, -45, 72, -25)) else b for b in beaches]; beaches = [max(getattr(b, 'geoms', [b]), key=lambda g: g.area) for b in beaches]
@@ -487,9 +487,15 @@ def headland(T):
     t0 = map_coordinates(T, [(yy + 240) / ST, (xx + 330) / ST], order=1); dk = shapely.distance(DL, P2); st_ = DL.project(P2)
     off = np.where(shapely.contains_xy(seaward, xx, yy) | ((yy > 26) & (xx > np.interp(yy, deck[-16:, 1], deck[-16:, 0]))), dk, -dk)   # + seaward
     coast = shapely.distance(ocean.intersection(core).boundary, P2) * np.where(shapely.contains_xy(ocean, xx, yy), -1, 1); road = np.interp(st_, cum, dz); dc = shapely.distance(coll, P2); cl = np.minimum(shapely.distance(blds.difference(coll.buffer(1)), P2), shapely.distance(lanes.difference(bridge_line.buffer(.5)), P2))
-    tA, tB, tC = (r[0] for r in RAMP); pA, pA2, pB = seaside(tA + 7.6, 5.2), seaside(tA + 12.5, 5.4), seaside(tB - .9, .9)
+    tA, tB, tC = (r[0] for r in RAMP); pA, pA2, pB, pC = seaside(tA + 7.6, 5.2), seaside(tA + 12.5, 5.4), seaside(tB - .7, 1.1), seaside(tC + .6, 1.0)
     EAST = [(*seaside(on_y, 3.3 + 1.1 * math.sin(on_y * .37)), 3.2 + math.sin(on_y * 1.7), 5.6 + .9 * math.sin(on_y * .9), 5.6, float(np.interp(on_y, cum, dz)) - 1.6 + 1.6 * math.sin(on_y * .61), math.pi / 2) for on_y in np.arange(on_deck(121.4) + 10, DL.length - 4, 4.3)]
-    ROCKS = EAST + [(*pA, 1.2, 4.9, 3.4, 7.2, -.75), (*pA2, 1, 3.8, 2.4, 3.8, -.6), (*pB, 2.5, 3.6, 3.6, 10.2, -.05), (77.6, -42.3, .6, 6.8, 4.2, 5.8, .35), (72.5, -46.5, 0, 2.6, 2.0, 1.9, .5), (124, 1.5, 1.5, 3.4, 7.5, 6.5, .1)]
+    # past the arches the wall stands on the living rock, which climbs higher up it towards the point and runs out into the sea in broken ribs
+    FOOT = []; t0_, t1_ = tC + 7.2, on_deck(121.4) + 11
+    for i, s in enumerate(np.arange(t0_, t1_, 3.1)):
+        k = (s - t0_) / (t1_ - t0_); a, b = seaside(s, 0), seaside(s + .5, 0); an = math.atan2(b[1] - a[1], b[0] - a[0]); top = 5.2 + 6.3 * k + .8 * math.sin(i * 2.1); w = math.sin(i * 1.7)
+        FOOT += [(*seaside(s, 4.3 + .7 * w), .6, 4.0 + .6 * w, 3.1, top, an + .25 * w), (*seaside(s + 1.4, 8.6 + 1.3 * math.sin(i * 2.9)), 0, 2.5 + .7 * w, 3.3, top * .56 + 1.1 * math.sin(i * 3.7), an + .5 * w)]
+        if i % 2 == 0: FOOT.append((*seaside(s, 12.6 + 1.2 * w), -.6, 2.3, 3.4, 2.7 + 1.0 * w, an + 1.2))
+    ROCKS = EAST + [(*pA, 1.2, 4.9, 3.4, 7.2, -.75), (*pA2, 1, 3.8, 2.4, 3.8, -.6), (*pB, 2.5, 4.3, 3.6, 10.4, -.05), (77.6, -42.3, .6, 6.8, 4.2, 5.8, .35), (72.5, -46.5, 0, 2.6, 2.0, 1.9, .5), (124, 1.5, 1.5, 3.4, 7.5, 6.5, .1)] + [(*pC, 2.2, 4.2, 3.4, 5.6, .3)] + FOOT   # new rocks last, so the others keep their shape
     act = np.zeros(xx.shape, bool); H2 = t0 - .9; s2 = np.zeros(xx.shape)
     Z = az[:, None, None] * np.ones_like(xx)[None]; X3 = np.broadcast_to(xx, Z.shape); Y3 = np.broadcast_to(yy, Z.shape)
     vol = [gaussian_filter(rng.standard_normal((64, 64, 64)), 1.0, mode='wrap') for _ in range(3)]; vol = [v / v.std() for v in vol]; n3 = lambda k, sc, sz: map_coordinates(vol[k], [(Z / sz) % 64, (Y3 / sc) % 64, (X3 / sc) % 64], order=1, mode='grid-wrap')
@@ -728,7 +734,7 @@ for (ta_, ra_, _), (tb_, rb_, _) in zip(ARC, ARC[1:]):
     q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
     if -45 < q.x < 62: e = np.array([q.x, q.y]) + o * 3.62; lamps.append([*e, max(3.0, float(ground(*e)[0])) + 4.2, *o, 4])
 for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
-for x, y in [(67.2, -23.2), (75.2, -31.2), (112.5, -21.5)]: lamps.append([x, y, QZ + 4.1, 0, 1, 1])   # along the quay
+for x, y in [(67.2, -23.2), (75.2, -31.2), (98.5, -30.5)]: lamps.append([x, y, QZ + 4.1, 0, 1, 1])   # along the quay
 bl = LineString(beachway['pts']); lamps = [l for l in lamps if not (l[5] == 2 and bl.distance(Point(l[:2])) < 2)]   # the passage is lit by uplights at the foot of its walls
 for t in (1.6, 4.4, 7.2):
     q, q1 = bl.interpolate(t), bl.interpolate(t + .3); d = np.array([q1.x - q.x, q1.y - q.y]) / .3; zz = float(np.interp(q.y, *zip(*sorted((float(a[1]), float(b)) for a, b in zip(beachway['pts'], beachway['z'])))))
