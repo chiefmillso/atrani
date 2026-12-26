@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURF } from './shore.js';
+import { SURF, surfSize } from './shore.js';
 import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
@@ -29,7 +29,7 @@ function noiseTexture() {
   const t = new THREE.DataTexture(out, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-export const shared = {
+export const shared = { ...surfSize, uWet: { value: 0 }, uGust: { value: .25 },
   uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
   uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) },
@@ -50,7 +50,7 @@ export function buildLampField(lamps, tops) {
 
 const PARS = /* glsl */`
 varying vec3 vWPos; flat varying float vKind; varying vec3 vWNor;
-uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox; varying float vTop; uniform float uLampCount, uLampOn, uNight, uTime; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
+uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox; varying float vTop; uniform float uLampCount, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
 vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // Curved rock needs fixed planes: turning the plane with each point's own normal squeezes any pattern into contour lines.
@@ -131,7 +131,7 @@ else if (kd==6) {
 else if (kd==9) { // dark volcanic sand and shingle: tide lines, raked and trodden above, wet below
   float dc = distance(cameraPosition,WP), h = WP.y+(nA.r-.5)*.5+(nB.r-.5)*.22; base = mix(vec3(.240,.204,.172),vec3(.365,.312,.256),smoothstep(.3,.7,nA.g*.45+nB.r*.55)); base *= mix(.78,1.18,nC.r)*mix(.84,1.14,texture2D(uNoise,WP.xz*.037+nB.rg*.04).b); float pb = cobble(WP.xz*29.+nB.rg*2.,id), sh = smoothstep(.45,.62,nB.g*.6+nA.b*.4+.16*smoothstep(1.3,.4,h)); base = mix(base, base*mix(vec3(.55),vec3(1.75,1.68,1.55),id)*mix(.55,1.,pb), sh*smoothstep(9.,2.,dc)*.5); base *= mix(1.,mix(.86,1.16,fract(id*7.)),sh);
   float ln = smoothstep(.09,.0,abs(h-1.05-.25*nB.b))+.8*smoothstep(.06,.0,abs(h-.72-.2*nC.b)); base = mix(base, vec3(.066,.056,.040), clamp(ln*smoothstep(.42,.6,nC.g*.6+nB.b*.4),0.,1.)*.75); vec2 tr = WP.xz*1.7; float ft = smoothstep(.34,.12,length(fract(tr+nC.rg*.4)-.5))*step(.55,h21(floor(tr)))*smoothstep(1.1,1.5,h); base *= 1.-.22*ft; sBump = -ft*.03; base = mix(base*.42, base, smoothstep(.12,.62,h)); sBump += nC.r*.02*smoothstep(22.,6.,dc); sRough = mix(.5,.95,smoothstep(.1,.6,h));
-  vec4 so = shoreAt(vec2(WP.x,-WP.z)); if (so.y>.02) { float k,z; runup(so,uTime,k,z); float pk = .40*z-.09, y = WP.y+(nC.r-.5)*.035+(nB.g-.5)*.05, damp = smoothstep(.40,.24,y)*so.y, film = smoothstep(pk+.012,pk-.03,y)*smoothstep(.10,.26,k)*(1.-.75*smoothstep(.35,1.,k))*so.y; // each wave leaves a shining film that drains away
+  vec4 so = shoreAt(vec2(WP.x,-WP.z)); if (so.y>.02) { float k,z; runup(so,uTime,k,z); float pk = .40*uSurfK*z-.09, wK = max(1.,uSurfK), y = WP.y+(nC.r-.5)*.035+(nB.g-.5)*.05, damp = smoothstep(.40*wK,.24*wK,y)*so.y, film = smoothstep(pk+.012,pk-.03,y)*smoothstep(.10,.26,k)*(1.-.75*smoothstep(.35,1.,k))*so.y; // each wave leaves a shining film that drains away
     base *= mix(1.,.62,damp)*mix(1.,.8,film); sBump *= (1.-.6*damp)*(1.-.93*film); sRough = mix(mix(sRough,.42,damp),.13,film); base = mix(base, vec3(.50,.50,.47), .28*so.y*smoothstep(.03,.0,abs(y-pk))*smoothstep(.2,.3,k)*(1.-smoothstep(.45,1.,k))*smoothstep(.45,.6,nB.b)*smoothstep(-4.,-2.5,so.x)); } }
 else if (kd==11) { base *= mix(.7,1.15,texture2D(uNoise,vec2(WP.y*3.,WP.x*.6+WP.z*.6)).g); sRough=.6; }
 else if (kd==12) { vec2 uv = wallUV(WP,wn); float b = brick(uv, vec2(.26,.085), .012, id); base *= mix(.7,1.,b)*mix(.7,1.2,id)*mix(.8,1.1,nB.r); }
@@ -157,15 +157,20 @@ else if (kd==21) { // woven cane: flat strands over and under, dark in the gaps
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
+/** Rain darkens stone and leaves a sheen on whatever faces the sky; ground under arches and in tunnels stays dry. */
+const RAINED = `
+if (uWet>.01) { vec2 wq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 wo = texture2D(uOcc,wq); float win = step(0.,wq.x)*step(wq.x,1.)*step(0.,wq.y)*step(wq.y,1.), dry = win*wo.b*smoothstep(wo.a+.4,wo.a-.2,vWPos.y);
+  float up = smoothstep(.15,.8,normalize(vWNor).y), wt = uWet*(1.-dry), pool = smoothstep(.50,.66,texture2D(uNoise,vWPos.xz*.11).r*.7+texture2D(uNoise,vWPos.xz*.57).g*.3); diffuseColor.rgb *= mix(1.,mix(.80,.56,up),wt); sRough = mix(sRough,mix(sRough*.75,mix(.46,.20,pool),up),wt); sBump *= 1.-.8*up*wt; }
+`;
 export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, vertexColors: true, ...opts });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; flat varying float vKind; ${surface ? 'attribute float aKind, aTop;' : ''} ${wind ? 'attribute vec2 aLf; varying vec2 vLf;' : ''} varying float vTop; uniform float uTime;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; flat varying float vKind; ${surface ? 'attribute float aKind, aTop;' : ''} ${wind ? 'attribute vec2 aLf; varying vec2 vLf;' : ''} varying float vTop; uniform float uTime, uGust;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'}; vTop = ${surface ? 'aTop' : '99.'};${wind ? ' vLf = aLf; transformed.x += sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*.03*transformed.y;' : ''}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'}; vTop = ${surface ? 'aTop' : '99.'};${wind ? ' vLf = aLf; transformed.x += (sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*(.02+.04*uGust)+uGust*uGust*.022*(1.+sin(uTime*3.1+vWPos.x*.9)*.6))*transformed.y;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\nuniform sampler2D uLeaf; varying vec2 vLf;\n' : ''}${PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE : (wind ? 'float sRough = roughness, sBump = 0.; if (vLf.x>-.5) { vec4 lt = texture2D(uLeaf,vLf); if (lt.g<.42) discard; diffuseColor.rgb *= mix(.26,1.12,lt.r)*vec3(.92,1.,.86); } else { vec3 an = abs(normalize(vWNor)); vec4 lt = texture2D(uLeaf,(an.y>.6?vWPos.xz:an.x>an.z?vWPos.zy:vWPos.xy)*.62); diffuseColor.rgb *= mix(.42,mix(.55,1.55,lt.r),lt.g); } { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g)*(1.+1.3*uLampOn*(1.-uNight*uNight)); }' : 'float sRough = roughness, sBump = 0.;')}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE + RAINED : (wind ? 'float sRough = roughness, sBump = 0.; if (vLf.x>-.5) { vec4 lt = texture2D(uLeaf,vLf); if (lt.g<.42) discard; diffuseColor.rgb *= mix(.26,1.12,lt.r)*vec3(.92,1.,.86); } else { vec3 an = abs(normalize(vWNor)); vec4 lt = texture2D(uLeaf,(an.y>.6?vWPos.xz:an.x>an.z?vWPos.zy:vWPos.xy)*.62); diffuseColor.rgb *= mix(.42,mix(.55,1.55,lt.r),lt.g); } { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g)*(1.+1.3*uLampOn*(1.-uNight*uNight)); }' : 'float sRough = roughness, sBump = 0.;')}`)
       .replace('#include <normal_fragment_begin>', wind ? '#include <normal_fragment_begin>\n normal = normalize(vNormal);' : '#include <normal_fragment_begin>')
       .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - sign(det)*((fade*hx+dFdx(sBig))*r1+(fade*hy+dFdy(sBig))*r2)); }` : '#include <normal_fragment_maps>')

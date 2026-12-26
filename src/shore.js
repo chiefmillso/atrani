@@ -12,8 +12,10 @@ export function shoreMap(T, river) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const H = Uint16Array.from(F, (n) => THREE.DataUtils.toHalfFloat(n)), t = new THREE.DataTexture(H, NX, NY, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return { tex: t, geometry: g };
 }
+/** Set by the weather: size of the breakers, and how many metres up the sand they reach. */
+export const surfSize = { uSurfK: { value: 1 }, uRun: { value: 3.1 } };
 export const SURF = /* glsl */`
-uniform sampler2D uShore; const float TW = 6.8;
+uniform float uSurfK,uRun; uniform sampler2D uShore; const float TW = 6.8;
 vec4 shoreAt(vec2 mp){ vec2 q=(mp-vec2(${X0}.,${Y0}.)+.5)/vec2(${NX}.,${NY}.); if(q.x<.005||q.y<.005||q.x>.995||q.y>.995) return vec4(99.,0.,0.,0.); return texture2D(uShore,q); }
 float sh1(float n){ return fract(sin(n*91.345+4.1)*47453.545); }
 float phase(vec4 s,float t){ return t/TW+s.z*2.2+1.15*log(1.+max(s.x,-3.)/9.); }
@@ -21,5 +23,5 @@ float phase(vec4 s,float t){ return t/TW+s.z*2.2+1.15*log(1.+max(s.x,-3.)/9.); }
 vec2 waveAt(vec4 s,float t){ float ph=phase(s,t), id=floor(ph+.5); return vec2(ph-id, .5+.5*sh1(id)); }
 float runup(vec4 s,float t,out float k,out float size){ float ph=t/TW+s.z*2.2-.02, id=floor(ph); k=ph-id; size=.5+.5*sh1(id); return smoothstep(0.,.24,k)*(1.-smoothstep(.24,.98,k)); }
 float surf(vec4 s,float t,out float crest){ vec2 w=waveAt(s,t); float br=smoothstep(7.5,3.,s.x); // the face steepens as it nears the sand, then collapses into a low roller
-  crest = w.x<0. ? exp(-pow(w.x/mix(.075,.030,smoothstep(14.,6.,s.x)),2.)) : exp(-pow(w.x/.14,2.)); float a=.38*w.y*smoothstep(21.,8.,s.x)*smoothstep(-1.,4.5,s.x)*mix(1.,.62,br); float k,z,r=runup(s,t,k,z);
-  return s.y*(crest*a + (.40*z*r-.09)*smoothstep(8.,.5,s.x)*smoothstep(-3.1,-2.,s.x)) - .25*smoothstep(-2.,-3.1,s.x)*s.y; }`;
+  crest = w.x<0. ? exp(-pow(w.x/mix(.075,.030,smoothstep(14.,6.,s.x)),2.)) : exp(-pow(w.x/.14,2.)); float a=.38*uSurfK*w.y*smoothstep(21.,8.,s.x)*smoothstep(-1.,4.5,s.x)*mix(1.,.62,br); float k,z,r=runup(s,t,k,z);
+  return s.y*(crest*a + (.40*uSurfK*z*r-.09)*smoothstep(8.,.5,s.x)*smoothstep(-uRun,1.1-uRun,s.x)) - .25*smoothstep(1.1-uRun,-uRun,s.x)*s.y; }`;

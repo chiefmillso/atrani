@@ -20,6 +20,7 @@
     <label class="time"><output id="clock"></output><input id="hour" type="range" min="0" max="24" step="0.05" aria-label="Time of day"></label>
     <button id="play" aria-pressed="false">Run time</button>
     <select id="places" aria-label="Go to a place"><option value="">Go to…</option></select>
+    <select id="weather" aria-label="Weather" title="Weather"></select>
     <select id="quality" aria-label="Quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
     <button id="invert" aria-pressed="false" title="Invert vertical mouse look (I)">Mouse Y normal</button>
     <button id="sound" aria-pressed="true">Sound on</button>
@@ -33,7 +34,7 @@
   <div id="load"><i></i></div>
   <div id="starts" hidden><button data-start="boat">Start at sea</button><button data-start="walk">Start in the piazza</button></div>
   <p class="keys">Move with WASD or arrows, look with the mouse, hold Shift to go faster. Press E to board or leave the boat, M for the full map, H to hide the controls, I to invert the mouse up and down.</p>
-  <p class="src">Built from Overture Maps and OpenStreetMap data and the Copernicus GLO-30 terrain model. Building heights, facades and interiors are approximations.</p>
+  <p class="src">Built from Overture Maps and OpenStreetMap data and the Copernicus GLO-30 terrain model. Building heights, facades and interiors are approximations. The voices in the piazza are synthetic, made with Supertonic 3.</p>
   <p class="build">Updated <time id="built" datetime="%BUILD_ISO%">%BUILD_TEXT%</time></p>
 </div>
 <script type="module" src="/src/main.js"></script>

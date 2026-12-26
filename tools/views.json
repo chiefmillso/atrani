@@ -2519,5 +2519,15 @@
   "caves-west": {"mode": "fly", "at": [-30, -40, 70], "look": [-150, -90, 84], "t": 10, "fov": 55},
   "green-mid": {"mode": "fly", "at": [22, 92, 44], "look": [50, 125, 40], "t": 14, "fov": 55},
   "green-near": {"mode": "fly", "at": [30, 96, 41], "look": [37, 103, 38.5], "t": 14, "fov": 60},
-  "green-west": {"mode": "fly", "at": [-78, -60, 52], "look": [-120, -84, 62], "t": 10, "fov": 55}
+  "green-west": {"mode": "fly", "at": [-78, -60, 52], "look": [-120, -84, 62], "t": 10, "fov": 55},
+  "wx-storm-sea": {"mode": "boat", "at": [60, -190], "look": [10, 0, 30], "t": 16, "wx": "storm"},
+  "wx-storm-beach": {"mode": "walk", "at": [20, -42, 3.2], "look": [60, -110, 1], "t": 16, "wx": "storm"},
+  "wx-storm-air": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 16, "wx": "storm"},
+  "wx-swell-air": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 15, "wx": "swell"},
+  "wx-calm-air": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 15, "wx": "calm"},
+  "wx-breezy-out": {"mode": "fly", "at": [30, -60, 14], "look": [60, -300, 16], "t": 15, "wx": "breezy"},
+  "wx-rain-piazza": {"mode": "walk", "at": [13.5, 12.5, 4.7], "look": [-4, 4, 7], "t": 16, "wx": "rain"},
+  "wx-overcast-air": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 15, "wx": "overcast"},
+  "wx-storm-open": {"mode": "boat", "at": [150, -330], "look": [320, -420, 2], "t": 16, "wx": "storm"},
+  "wx-storm-night": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 19.6, "wx": "storm"}
 }
