@@ -22,7 +22,7 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 #stick { display: none; position: absolute; left: 26px; bottom: 150px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--line); background: rgb(11 42 58 / .35); touch-action: none; } #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); opacity: .8; }
 @media (pointer: coarse) { #stick { display: block; } .keys, #invert { display: none; } }
 @media (max-width: 1240px) { footer { flex-wrap: wrap; justify-content: center; width: max-content; } }
-@media (max-width: 900px) { footer { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); } #map { width: 120px; height: 120px; } #hour { width: 150px; } #sound, #quality, #play { display: none; } #stick { bottom: 130px; } #lede { font-size: 19px; } }
+@media (max-width: 900px) { footer { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); } #map { width: 120px; height: 120px; } #hour { width: 150px; } #quality, #play { display: none; } #stick { bottom: 130px; } #lede { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { #intro { transition: none; } }
 
 #mapopen { position: absolute; top: 214px; right: 18px; width: 190px; background: rgb(11 42 58 / .86); }
@@ -33,5 +33,5 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 @media (max-width: 900px) { #mapopen { top: 144px; width: 120px; } #fps { top: 186px; width: 120px; } #bigmap p { top: 74px; max-width: calc(100vw - 40px); } }
 
 /* Phones: the view comes first. No landmark notes and no corner map; a small button still opens the full map. */
-@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) { #map, #card { display: none !important; } #mapopen { top: 14px; right: 12px; width: 64px; font-size: 0; } #mapopen::after { content: 'Map'; font-size: 14px; } #fps { top: 58px; right: 12px; width: 64px; } #stick { bottom: 172px; } }
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) { #map, #card { display: none !important; } #mapopen { top: 14px; right: 12px; width: 64px; font-size: 0; } #mapopen::after { content: 'Map'; font-size: 14px; } #fps { top: 58px; right: 12px; width: 64px; } #stick { bottom: 206px; } }
 @media (pointer: coarse) and (max-height: 500px) { #stick { bottom: 84px; } }
