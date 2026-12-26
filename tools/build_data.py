@@ -441,6 +441,12 @@ def voxel_cliffs(T, X, Y, clear, soft):
     n3 = lambda k, x, y, z, s, sz: map_coordinates(vol[k], [(z / sz) % 72, (y / s) % 72, (x / s) % 72], order=1, mode='grid-wrap')
     hs = lambda M, x, y: map_coordinates(M, [(y - Y[0, 0]) / ST, (x - X[0, 0]) / ST], order=1)
     V, F, off, CH, AO = [], [], 0, 40, []
+    # the large caves: wide mouths under an overhanging brow, on the broadest bare faces that look towards the town and the sea
+    cs_ = np.argwhere((w > .97) & (sl > 1.5) & (T > 48) & (T < 128) & (gy > -.35 * sl)); cs_ = cs_[np.argsort(-(inside[tuple(cs_.T)] + np.random.default_rng(6).uniform(0, 5, len(cs_))))]; CAVES = []; cr_ = np.random.default_rng(8)
+    for j, i in cs_:
+        x, y, z = float(X[j, i]), float(Y[j, i]), float(T[j, i])
+        if len(CAVES) < 14 and all(math.dist((x, y, z * 1.2), (c[0], c[1], c[2] * 1.2)) > 40 for c in CAVES): s_ = cr_.uniform(.7, 1.25); CAVES.append((x, y, z, 10.5 * s_, 7.6 * s_, 8.5 * s_))
+    print('caves', [tuple(round(v) for v in c) for c in CAVES])
     # jointed limestone: two sizes of irregular block, each standing proud of its neighbours or set back from them, with an open joint between
     from scipy.spatial import cKDTree
     def blocks(sx, sz, seed):
@@ -457,20 +463,29 @@ def voxel_cliffs(T, X, Y, clear, soft):
             ax, ay, az = np.arange(cx, cx + CH + 1), np.arange(cy, cy + CH + 1), np.arange(z0, z1 + 1); yy, xx = np.meshgrid(ay, ax, indexing='ij')
             h, s2, ww = hs(T, xx, yy), hs(sl, xx, yy), hs(w, xx, yy)
             z3 = az[:, None, None] * np.ones_like(xx)[None]; x3 = np.broadcast_to(xx, z3.shape); y3 = np.broadcast_to(yy, z3.shape)
-            d = (h[None] - z3) / np.sqrt(1 + s2 ** 2)[None]; near_ = np.abs(d) < 7
+            d = (h[None] - z3) / np.sqrt(1 + s2 ** 2)[None]; near_ = np.abs(d) < 14
             q = np.zeros(d.shape); a, b, c = x3[near_], y3[near_], z3[near_]
             blocky = n3(0, a, b, c, 9, 24) * 1.1 + (.5 - np.abs(n3(1, a, b, c, 5.5, 9))) * .5 + n3(2, a, b, c, 2.4, 2.8) * .32
-            wa, wb = n3(1, a, b, c, 15, 26) * 1.5, n3(2, a, b, c, 15, 26) * 1.5; flute = (.62 - np.abs(n3(0, a + wa, b + wb, c, 6.2, 85))) * 2.3 + (.62 - np.abs(n3(2, a + wb, b + wa, c, 2.9, 40))) * .8   # rain has cut the face into tall ribs and gullies
+            wa, wb = n3(1, a, b, c, 15, 26) * 1.5, n3(2, a, b, c, 15, 26) * 1.5; flute = (.62 - np.abs(n3(0, a + wa, b + wb, c, 8.2, 34))) * 1.5 + (.62 - np.abs(n3(2, a + wb, b + wa, c, 3.4, 13))) * .55   # rain has cut the face into tall ribs and gullies
             bed = np.sin(c / 2.6 + n3(1, a, b, c, 22, 22) * 1.6); u1, u2 = n3(1, a, b, c, 7, 7) * 1.7, n3(2, a, b, c, 6, 6) * 1.7; dip = c + (a * .5 - b * .8) * .16
             o1, j1 = block(B1, a + u1, b + u2, dip + u1); o2, j2 = block(B2, a + u2 * .6, b + u1 * .6, dip + u2 * .5)
-            q[near_] = blocky * .75 + np.sign(bed) * np.abs(bed) ** .4 * .3 + flute + o1 * 1.15 - j1 * .8 + o2 * .5 - j2 * .4 - np.clip(n3(0, a, b, c, 15, 12) - 1.2, 0, 1.4) * 4.6   # the last term hollows out caves
-            d = d + q * ww[None]
+            but = n3(1, a + wa, b + wb, c, 21, 30) * 2.5 + (.6 - np.abs(n3(2, a, b, c, 13, 17))) * 2.4; cave = np.zeros(a.shape)   # buttresses and bays
+            for x_, y_, z_, rx_, rz_, dp_ in CAVES:
+                if abs(x_ - cx - CH / 2) < CH and abs(y_ - cy - CH / 2) < CH:
+                    dz_ = c - z_; rr_ = np.sqrt(((a - x_) ** 2 + (b - y_) ** 2) / rx_ ** 2 + (dz_ / np.where(dz_ > 0, rz_, rz_ * .6)) ** 2) + (n3(2, a, b, c, 4, 4)) * .10; cave = np.maximum(cave, dp_ * np.clip((1.05 - rr_) / .45, 0, 1) ** .7)
+            small_ = np.clip(n3(0, a, b, c, 13, 9) - 1.05, 0, 1.4) * 4.8
+            q[near_] = but - cave + blocky * 1.05 + np.sign(bed) * np.abs(bed) ** .4 * .55 + flute + o1 * 1.5 - j1 * .8 + o2 * .5 - j2 * .4 - small_   # the last term hollows out caves
+            ins_ = np.maximum(0, hs(inside, xx, yy) - 5)[None] * .8; q = np.clip(q * ww[None], -ins_, ins_)   # never carved so deep that the face leaves its own ground
+            d = d + q; tone_ = np.zeros(d.shape); tone_[near_] = np.where(cave + small_ > 2.2, -3 + .5 * np.clip(4 - cave - small_, 0, 2), np.maximum((q[near_] - but) * .8 + .15, -1.45)); tone_ = gaussian_filter(tone_, .7)
             if d.min() >= 0 or d.max() <= 0: continue
             v, f, _, _ = marching_cubes(d.astype(np.float32), 0.0); v = np.column_stack([v[:, 2] + cx, v[:, 1] + cy, v[:, 0] + z0]); g = v[f].mean(1)
             f = f[m[np.clip(np.round((g[:, 1] - Y[0, 0]) / ST).astype(int), 0, m.shape[0] - 1), np.clip(np.round((g[:, 0] - X[0, 0]) / ST).astype(int), 0, m.shape[1] - 1)]]
-            AO.append(map_coordinates(q * ww[None], [v[:, 2] - z0, v[:, 1] - cy, v[:, 0] - cx], order=1)); V.append(v); F.append(f + off); off += len(v)
+            AO.append(map_coordinates(tone_, [v[:, 2] - z0, v[:, 1] - cy, v[:, 0] - cx], order=1)); V.append(v); F.append(f + off); off += len(v)
     V_ = V; V, F = np.concatenate(V), np.concatenate(F); u, inv = np.unique(np.round(V / .02).astype(int), axis=0, return_inverse=True); F = inv.reshape(-1)[F]
-    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; used, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); u = u[used]
+    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    _, part = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(u), len(u))), directed=False); big_ = np.bincount(part)[part] > 250; print('loose fragments dropped', int((~big_[F[:, 0]]).sum()), 'triangles'); F = F[big_[F[:, 0]]]   # nothing hangs in the air
+    used, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); u = u[used]
     p = u * .02; nn = np.cross(p[F[:, 1]] - p[F[:, 0]], p[F[:, 2]] - p[F[:, 0]])
     if nn[:, 2].sum() < 0: F = F[:, ::-1]; nn = -nn
     nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; cen = p[F].mean(1); r = rng.random(len(F))
