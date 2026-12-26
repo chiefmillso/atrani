@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURF, surfSize } from './shore.js';
+import { SURF, surfSize } from './shore.js'; import { FLOOD_GLSL, floodState } from './floods.js';
 import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
@@ -29,7 +29,7 @@ function noiseTexture() {
   const t = new THREE.DataTexture(out, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-export const shared = { ...surfSize, uWet: { value: 0 }, uGust: { value: .25 },
+export const shared = { ...surfSize, ...floodState, uWet: { value: 0 }, uGust: { value: .25 },
   uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
   uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) },
@@ -169,7 +169,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; flat varying float vKind; ${surface ? 'attribute float aKind, aTop;' : ''} ${wind ? 'attribute vec2 aLf; varying vec2 vLf;' : ''} varying float vTop; uniform float uTime, uGust;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'}; vTop = ${surface ? 'aTop' : '99.'};${wind ? ' vLf = aLf; transformed.x += (sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*(.02+.04*uGust)+uGust*uGust*.022*(1.+sin(uTime*3.1+vWPos.x*.9)*.6))*transformed.y;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\nuniform sampler2D uLeaf; varying vec2 vLf;\n' : ''}${PARS}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\nuniform sampler2D uLeaf; varying vec2 vLf;\n' : ''}${surface || wind ? FLOOD_GLSL : ''}${PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE + RAINED : (wind ? 'float sRough = roughness, sBump = 0.; if (vLf.x>-.5) { vec4 lt = texture2D(uLeaf,vLf); if (lt.g<.42) discard; diffuseColor.rgb *= mix(.26,1.12,lt.r)*vec3(.92,1.,.86); } else { vec3 an = abs(normalize(vWNor)); vec4 lt = texture2D(uLeaf,(an.y>.6?vWPos.xz:an.x>an.z?vWPos.zy:vWPos.xy)*.62); diffuseColor.rgb *= mix(.42,mix(.55,1.55,lt.r),lt.g); } { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g)*(1.+1.3*uLampOn*(1.-uNight*uNight)); }' : 'float sRough = roughness, sBump = 0.;')}`)
       .replace('#include <normal_fragment_begin>', wind ? '#include <normal_fragment_begin>\n normal = normalize(vNormal);' : '#include <normal_fragment_begin>')
       .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
@@ -178,6 +178,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
           float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight*uNight)) * mix(mix(vec3(1.12,1.05,.95), vec3(.95,1.02,1.07), uLampOn), vec3(1.), uNight*uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix);
+          ${surface ? 'if (uFlood>.01 && kd==6)' : wind ? 'if (uFlood>.01 && vWPos.y>24.)' : 'if (false)'} { ${surface || wind ? 'reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.6)*floodLight(vWPos,wN);' : ''} }
           { vec2 od = vec2(wN.x,-wN.z)/uOccBox.zw; vec3 bn = textureLod(uBounce, oq+od*2.6, 2.4).rgb*.6+textureLod(uBounce, oq+od*8., 4.).rgb*.4; vec2 gq = (vec2(vWPos.x,-vWPos.z)-uGndBox.xy)/uGndBox.zw; float up = max(0.,vWPos.y-texture2D(uGnd,gq).r);
             reflectedLight.indirectDiffuse += diffuseColor.rgb*min(bn,vec3(2.))*(.53-.45*wN.y)*mix(.28,1.,exp(-up*.07))*inb*tunl*.95; }
           #ifdef LEAF

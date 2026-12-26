@@ -21,7 +21,7 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 #intro .src { opacity: .75; font-size: 14px; margin: 0; } #intro .build { opacity: .6; font-size: 13px; margin: 8px 0 0; } #load { width: 260px; height: 3px; background: var(--line); margin-bottom: 26px; } #load i { display: block; height: 100%; width: 4%; background: var(--gold); transition: width .3s; } #load.done { display: none; }
 #stick { display: none; position: absolute; left: 26px; bottom: 150px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--line); background: rgb(11 42 58 / .35); touch-action: none; } #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); opacity: .8; }
 @media (pointer: coarse) { #stick { display: block; } .keys, #invert { display: none; } }
-@media (max-width: 1240px) { footer { flex-wrap: wrap; justify-content: center; width: max-content; } }
+@media (max-width: 1480px) { footer { flex-wrap: wrap; justify-content: center; width: max-content; gap: 8px; } #hour { width: 130px; } #places { width: 130px; } }
 @media (max-width: 900px) { footer { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); } #map { width: 120px; height: 120px; } #hour { width: 150px; } #quality, #play { display: none; } #stick { bottom: 130px; } #lede { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { #intro { transition: none; } }
 

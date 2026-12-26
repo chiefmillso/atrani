@@ -19,12 +19,12 @@ export class ScenePass extends Pass {
       void main(){ float z=vz(v), s=0., w=0.; for(int j=0;j<4;j++) for(int i=0;i<4;i++){ vec2 c=v+(vec2(i,j)-1.5)/uH; float k=max(1e-3,1.-abs(vz(c)-z)/(.04*z+.05)); s+=texture2D(tA,c).r*k; w+=k; } gl_FragColor=vec4(s/w); }`);
     this.qL = quad({ tC: { value: this.rt.texture } }, `varying vec2 v; uniform sampler2D tC; void main(){ float s=0.; for(int j=0;j<3;j++) for(int i=0;i<3;i++){ vec3 c=min(texture2D(tC,v+(vec2(i,j)-1.)/72.).rgb,vec3(6.)); s+=log(max(dot(c,vec3(.2126,.7152,.0722)),1e-4)); } gl_FragColor=vec4(s/9.); }`);
     this.qE = quad({ tL: { value: this.lum.texture }, tO: { value: null }, uK: { value: 1 } }, `uniform sampler2D tL,tO; uniform float uK; void main(){ float s=0.,w=0.; for(int j=0;j<12;j++) for(int i=0;i<12;i++){ vec2 c=(vec2(i,j)+.5)/12., d=c-vec2(.5,.45); float k=exp(-dot(d,d)*5.); s+=texture2D(tL,c).r*k; w+=k; } gl_FragColor=vec4(mix(texture2D(tO,vec2(.5)).r,s/w,uK)); }`);
-    this.u = { tC: { value: this.rt.texture }, tA: { value: this.b.texture }, tD, uP, uH, tE: { value: null }, uKey: { value: .2 } };
-    this.q = quad(this.u, `varying vec2 v; uniform sampler2D tC,tA,tE; uniform vec2 uH; uniform float uKey; ${Z.replace(',uI', '')}
+    this.u = { tC: { value: this.rt.texture }, tA: { value: this.b.texture }, tD, uP, uH, tE: { value: null }, uKey: { value: .2 }, uSat: { value: 1.14 }, uGold: { value: 0 } };
+    this.q = quad(this.u, `varying vec2 v; uniform sampler2D tC,tA,tE; uniform vec2 uH; uniform float uKey,uSat,uGold; ${Z.replace(',uI', '')}
       void main(){ vec4 c=texture2D(tC,v); float z=vz(v), s=0., w=0.; vec2 e=.5/uH; for(int i=0;i<4;i++){ vec2 q=v+vec2(i==0||i==3?-e.x:e.x,i<2?-e.y:e.y); float k=max(1e-3,1.-abs(vz(q)-z)/(.03*z+.03)); s+=texture2D(tA,q).r*k; w+=k; } float k=s/w, l=dot(c.rgb,vec3(.2126,.7152,.0722));
         k=mix(k,1.,smoothstep(.45,1.6,l)*.45); c.rgb*=pow(vec3(k),vec3(.86,1.,1.14)); // light caught in a crease has bounced off warm walls, and sunlight falls there undimmed
         float av=exp(texture2D(tE,vec2(.5)).r); c.rgb*=clamp(pow(uKey/av,.42),.78,1.55);
-        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,1.14)); c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; vec2 d=(v-.5)*vec2(1.1,1.); c.rgb*=1.-.42*dot(d,d); gl_FragColor=c; }`);
+        c.rgb=max(vec3(0.),mix(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.rgb,uSat)); { float wl=dot(c.rgb,vec3(.2126,.7152,.0722)), sunny=smoothstep(-.12,.22,(c.r-c.b)/(wl+.02)); c.rgb*=mix(vec3(1.),mix(vec3(.98,.97,1.04),vec3(1.30,1.02,.68),sunny),uGold); } c.rgb=pow(c.rgb/.42,vec3(1.27))*.42; vec2 d=(v-.5)*vec2(1.1,1.); c.rgb*=1.-.42*dot(d,d); gl_FragColor=c; }`);
   }
   setSize(w, h) { const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.rt.setSize(w, h); this.a.setSize(a, b); this.b.setSize(a, b); this.uR.value.set(w, h); this.uH.value.set(a, b); }
   render(r, write) {
