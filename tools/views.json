@@ -2516,5 +2516,8 @@
   "wall-quay": {"mode": "fly", "at": [84, -41, 5.2], "look": [92, -22, 8], "t": 16, "fov": 65},
   "wall-road": {"mode": "fly", "at": [106, -20, 16.8], "look": [121, 2, 15.6], "t": 11, "fov": 65},
   "caves": {"mode": "fly", "at": [-10, 40, 62], "look": [25, 155, 62], "t": 14, "fov": 55},
-  "caves-west": {"mode": "fly", "at": [-30, -40, 70], "look": [-150, -90, 84], "t": 10, "fov": 55}
+  "caves-west": {"mode": "fly", "at": [-30, -40, 70], "look": [-150, -90, 84], "t": 10, "fov": 55},
+  "green-mid": {"mode": "fly", "at": [22, 92, 44], "look": [50, 125, 40], "t": 14, "fov": 55},
+  "green-near": {"mode": "fly", "at": [30, 96, 41], "look": [37, 103, 38.5], "t": 14, "fov": 60},
+  "green-west": {"mode": "fly", "at": [-78, -60, 52], "look": [-120, -84, 62], "t": 10, "fov": 55}
 }
