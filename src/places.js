@@ -2,7 +2,7 @@
 export const PLACES = [
   { id: 'sea', name: 'Offshore', mode: 'boat', at: [150, -190], look: [10, 20, 26] },
   { id: 'bay', name: 'Close to the beach', mode: 'boat', at: [45, -80], look: [-5, 20, 14] },
-  { id: 'piazza', name: 'Piazza Umberto I', mode: 'walk', at: [16, 6], look: [-6, 30, 12] },
+  { id: 'piazza', name: 'Piazza Umberto I', mode: 'walk', at: [-.6, 2.6, 4.7], look: [4.6, 18, 9.2] },
   { id: 'beach', name: 'The beach', mode: 'walk', at: [14, -58], look: [48, 10, 22] },
   { id: 'collegiata', name: 'Collegiata terrace', mode: 'walk', at: [97, 25.5, 28], look: [90, 14, 33] },
   { id: 'arch', name: 'The painted passage', mode: 'walk', at: [5.6, 6, 4.7], look: [7.9, -4, 6.4] },
