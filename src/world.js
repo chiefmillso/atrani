@@ -141,4 +141,4 @@ function viaduct(P, L, R, T, G, inst, ramp, gate) {
   for (let i = 0; i < P.length - 1; i++) { const a = L[i], b = L[i + 1]; if (!(a[0] > 75 && a[0] < 96 && a[1] < -10 || a[0] < -45)) continue; const m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5), at = (f) => [0, 1, 2].map((h) => a[h] + (b[h] - a[h]) * f); for (let q = 0; q < m; q++) if (!gate(...at((q + .5) / m))) parapet(at(q / m), at((q + 1) / m), G); }
 }
 export { railing, IRON, WALLC, STONE, PAVE };
-export const beachKind = (W) => (x, y, z) => (z < 3.6 && z > -4 && (W.beach.some((r) => inRing(x, y, r)) || (z < 1.4 && x > -29 && x < 72 && y < -36 && y > -118)) ? { k: K.SAND, c: hex('#6d6459') } : z < 0 ? { k: K.SAND, c: hex('#6d7a70') } : null);
+export const beachKind = (W) => (x, y, z) => (z < 3.6 && z > -4 && (W.beach.some((r) => inRing(x, y, r)) || (z < 1.4 && x > -29 && x < 72 && y < -36 && y > -118) || (x > -34 && x < 42 && y < -20 && y > -80 && [[4, 0], [0, -4], [4, -4], [8, -2], [2, -8]].some(([a, b]) => W.beach.some((r) => inRing(x + a, y + b, r))))) /* up to the foot of the car park wall */ ? { k: K.SAND, c: hex('#6d6459') } : z < 0 ? { k: K.SAND, c: hex('#6d7a70') } : null);

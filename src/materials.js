@@ -4,7 +4,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21, PAINT: 22 };
 
 /** A cluster of leaves: brightness in red, coverage in green. */
 function leafTexture() {
@@ -151,6 +151,8 @@ else if (kd==15) { // beach passage: courses follow the vault; on the faces the 
   base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
 else if (kd==19) { // canvas: slack folds, a woven surface, rain marks, and daylight glowing through
   float fo = texture2D(uNoise, vec2(WP.x+WP.z,WP.y)*.31).r; base *= mix(.82,1.06,fo)*mix(.9,1.05,nB.g)*(.965+.035*sin((WP.x+WP.z)*300.)*sin((WP.y+WP.x-WP.z)*300.)*smoothstep(.7,.3,distance(cameraPosition,WP))); base = mix(base, base*vec3(.78,.74,.66), smoothstep(.56,.8,nB.r)*.5); totalEmissiveRadiance += base*vec3(1.,.95,.84)*(1.-uNight)*mix(.34,.5,fo); sBump = fo*.02; sRough = .95; }
+else if (kd==22) { // boat paint: brushed on thick year after year, chipped to the wood, sun-dulled
+  vec2 pq = vec2(WP.x-WP.z,WP.y*5.); float gr = texture2D(uNoise,pq*.7).g, ch = tri(WP,wn,3.7).r*.55+nC.g*.45; base *= mix(.86,1.06,nB.r)*mix(.92,1.06,gr); base = mix(base, base*vec3(.78,.70,.58), smoothstep(.5,.8,nC.r)*.4); base = mix(base, vec3(.36,.30,.23)*mix(.7,1.2,gr), smoothstep(.71,.735,ch)*.8); sRough = mix(.26,.5,nB.g); sBump = gr*.0025-smoothstep(.71,.735,ch)*.002; }
 else if (kd==21) { // woven cane: flat strands over and under, dark in the gaps
   float px = fwidth(WP.x)+fwidth(WP.y)+fwidth(WP.z), fw = smoothstep(.012,.003,px); vec2 cw = vec2((abs(wn.x)>abs(wn.z)?WP.z:WP.x)*62., (abs(wn.y)>.7?(abs(wn.x)>abs(wn.z)?WP.x:WP.z):WP.y)*62.); vec2 cf = abs(fract(cw)-.5)*2.; float ov = mod(floor(cw.x)+floor(cw.y),2.); float st = ov>.5 ? 1.-pow(cf.x,4.) : 1.-pow(cf.y,4.);
   base *= mix(.72,mix(.30,1.12,st),fw)*mix(.82,1.12,nB.r)*mix(.9,1.1,ov*fw+.5*(1.-fw)); sRough = .6; }
