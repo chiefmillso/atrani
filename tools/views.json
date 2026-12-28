@@ -2552,5 +2552,16 @@
   "bend": {"mode": "walk", "at": [64, -11, 14], "look": [54, 1, 15.5]},
   "ramp-top": {"mode": "walk", "at": [-48.9, -93, 13.6], "look": [-52.4, -106, 14]},
   "ramp-up": {"mode": "walk", "at": [-45.8, -110, 12.7], "look": [-52, -100, 14]},
-  "ramp-air": {"mode": "fly", "at": [-38, -92, 26], "look": [-51, -106, 12.5]}
+  "ramp-air": {"mode": "fly", "at": [-38, -92, 26], "look": [-51, -106, 12.5]},
+  "hairpin-up": {"mode": "walk", "at": [-60, -146.2, 11.1], "look": [-96, -163.5, 13]},
+  "hairpin-low": {"mode": "walk", "at": [-51, -148.6, 6.9], "look": [-90, -164, 11.5]},
+  "hairpin-air": {"mode": "fly", "at": [-38, -192, 38], "look": [-70, -152, 7]},
+  "hairpin-down": {"mode": "walk", "at": [-62, -152.6, 7.7], "look": [-36, -138, 8.2]},
+  "hairpin-curve": {"mode": "walk", "at": [-43, -146.4, 6.4], "look": [-30, -125, 6.5]},
+  "park-air": {"mode": "fly", "at": [-18, -98, 38], "look": [-20, -48, 3]},
+  "park-in": {"mode": "walk", "at": [-41.5, -90, 4.4], "look": [-22, -50, 4.6]},
+  "hairpin-end": {"mode": "walk", "at": [-86, -162, 9.9], "look": [-95, -160, 12.5]},
+  "park-entry": {"mode": "vespa", "at": [-38.2, -70], "look": [-26, -48]},
+  "park-night": {"mode": "walk", "at": [-38.2, -70, 3.8], "look": [-20, -50, 5], "t": 21.5},
+  "hairpin-bend": {"mode": "walk", "at": [-36.2, -138, 5.8], "look": [-37, -112, 7.5]}
 }
