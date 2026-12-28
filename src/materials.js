@@ -5,7 +5,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21, PAINT: 22, WORN: 23, WATER: 24 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21, PAINT: 22, WORN: 23, WATER: 24, PANE: 25 };
 
 /** A cluster of leaves: brightness in red, coverage in green. */
 function leafTexture() {
@@ -51,7 +51,7 @@ export function buildLampField(lamps, tops) {
 
 const PARS = /* glsl */`
 varying vec3 vWPos; flat varying float vKind; varying vec3 vWNor;
-uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uLampCount, uLampK, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim; uniform vec4 uSpout;
+uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uAwake; uniform float uLampCount, uLampK, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim; uniform vec4 uSpout;
 vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // Curved rock needs fixed planes: turning the plane with each point's own normal squeezes any pattern into contour lines.
@@ -159,12 +159,13 @@ else if (kd==16) { vec2 uv = wallUV(WP,wn); float b = cobble(uv*vec2(3.6,4.6)+(n
 else if (kd==18) { vec2 uv = mat2(.7071,-.7071,.7071,.7071)*WP.xz; float b = brick(uv, vec2(.52,.27), .014, id); // worn lava slabs laid on the diagonal, joints filled with dust
   float bf = mix(b,.86,smoothstep(9.,30.,distance(cameraPosition,WP))); base = mix(vec3(.318,.299,.270),vec3(.292,.287,.277),fract(id*5.3))*mix(.88,1.11,id)*mix(.80,1.16,nB.r)*mix(.86,1.12,texture2D(uNoise,WP.xz*2.7).b); base = mix(vec3(.150,.136,.118)*mix(.8,1.4,nB.g), base, bf); { float ds = texture2D(uNoise,WP.xz*.071+nB.rg*.03).g; base = mix(base, vec3(.335,.312,.272)*mix(.85,1.1,nC.r), smoothstep(.50,.74,ds)*.42); base *= mix(1.,.72,smoothstep(.54,.40,ds)*smoothstep(.4,.7,nB.b)); } // dust in the hollows, polish and oil on the tracks
    sBump = b*.010+nC.r*.006; sRough = mix(.9,.62,b*nB.g); }
-else if (kd==14) { // piazza: dark setts, white fish-scale arcs and an eight-pointed star
-  float cb = cobble(WP.xz*9., id); vec2 m = vec2(WP.x,-WP.z); float cf = smoothstep(5.,22.,distance(cameraPosition,WP)), ds = texture2D(uNoise,WP.xz*.083+nB.rg*.03).g; cb = mix(mix(.62,1.,cb),.93,cf); id = mix(id,.5,cf*.75); base = mix(vec3(.196,.168,.146), vec3(.176,.166,.158), smoothstep(.35,.65,nA.b))*cb*mix(.84,1.18,id)*mix(.82,1.14,nB.r); base = mix(base, vec3(.285,.258,.222)*cb, smoothstep(.48,.74,ds)*.45); float white = 0.;
-  vec2 dir = vec2(.84,.54), p = vec2(dot(m,vec2(-dir.y,dir.x)), -dot(m,dir))/1.02; float r0 = ceil(p.y/.5)+1.;
-  for (int j=0;j<4;j++) { float r = r0-float(j); float cx = floor(p.x - .5*mod(r,2.) + .5) + .5*mod(r,2.); float d = length(p-vec2(cx,r*.5)); if (d<.5) { { float aw = max(.010,fwidth(p.x)+fwidth(p.y))*.7; white = smoothstep(.428-aw,.428+aw,d+(nC.r-.5)*.016); } break; } }
-  vec2 s = m-vec2(4.,3.2); float R = length(s); if (R<2.6) { white = smoothstep(2.5,2.52,R); float a = atan(s.y,s.x)+.5; for (int k=0;k<2;k++) { float L = k==0?2.35:1.35, b = abs(mod(a+float(k)*.7854+.7854,1.5708)-.7854); vec2 q = R*vec2(cos(b),sin(b)); white = max(white, 1.-smoothstep(-.012,.012, q.y-.3*(1.-q.x/L)*smoothstep(-.1,.25,q.x))); } }
-  base = mix(base, vec3(.60,.585,.545)*mix(.7,1.,cb)*mix(.80,1.06,nB.g), white*mix(.92,.42,smoothstep(.46,.72,nB.r*.5+nA.g*.3+nC.r*.2))); sBump = cb*.016; sRough = mix(.9,.5,cb*nB.g); }
+else if (kd==14) { // piazza: rectangular lava slabs in courses, laid one way on the road and the other on the square, with a pale kerb line between them
+  vec2 m = vec2(WP.x,-WP.z); float ln = m.x+3.32-(m.y-6.8)*.112, sq = step(0.,ln); vec2 ax = mix(vec2(.86,.51), vec2(.955,.297), sq), uv = vec2(dot(m,ax), dot(m,vec2(-ax.y,ax.x)));
+  float b = brick(uv, vec2(.68,.34), max(.016,fwidth(uv.y)*1.3), id), far = smoothstep(10.,34.,distance(cameraPosition,WP)), id2; float old = smoothstep(.53,.60,texture2D(uNoise,m*.021+.31).g)*sq; if (old>.5) b = brick(uv.yx, vec2(.46,.25), .020, id2);
+  base = mix(vec3(.292,.268,.238),vec3(.262,.246,.224),fract(id*5.3))*mix(.90,1.09,id)*mix(.82,1.15,nB.r)*mix(.88,1.10,texture2D(uNoise,WP.xz*2.7).b); base = mix(mix(vec3(.185,.166,.142),vec3(.345,.320,.282),smoothstep(.36,.64,texture2D(uNoise,WP.xz*.31).g)), base, mix(b,.88,far));
+  { float ds = texture2D(uNoise,WP.xz*.071+nB.rg*.03).g; base = mix(base, vec3(.335,.306,.264)*mix(.85,1.1,nC.r), smoothstep(.50,.74,ds)*.38); base *= mix(1.,.76,smoothstep(.54,.40,ds)*smoothstep(.4,.7,nB.b)); } // dust in the hollows, polish and oil where people walk
+  if (m.y<14.2) { float w = abs(ln), aw = max(fwidth(ln),.004), kb = 1.-smoothstep(.085-aw,.085+aw,w), jt = smoothstep(0.,.012,abs(fract(m.y/.95)-.5)*.95); base = mix(base, mix(vec3(.30,.28,.25),mix(vec3(.62,.59,.53),vec3(.47,.27,.23),step(.72,h21(vec2(floor(m.y/.95+.5),4.)))),jt)*mix(.8,1.1,nB.r), kb*.92); }
+  sBump = b*.005*(1.-smoothstep(3.,9.,distance(cameraPosition,WP)))+nC.r*.005; sRough = mix(.9,.64,b*nB.g); }
 else if (kd==15) { // beach passage: courses follow the vault; on the faces the bricks stand radially round the arch
   float t = (WP.z-4.73)/8.73; vec2 c = vec2(-6.33-.63*t, 6.55-.79*t), v = vec2(WP.x,WP.y)-c; float an = atan(v.y,v.x)*2.4, rr = length(v); float b = abs(wn.z)>.7 ? brick(vec2(rr*1.0001,an), vec2(.24,.075), .011, id) : brick(vec2(WP.z,an), vec2(.27,.078), .011, id);
   base = mix(vec3(.36,.20,.125), vec3(.50,.34,.22), id)*mix(.45,1.,b)*mix(.7,1.2,nB.r); base = mix(base, vec3(.5,.45,.38), smoothstep(.62,.95,nB.g)*.45); sBump = b*.012+nC.r*.006; }
@@ -183,6 +184,7 @@ else if (kd==23) { // old carved stone: pitted, black with lichen where rain lie
 else if (kd==24) { // the fountain's pool: dark, ringed where the water falls in
   float d1 = distance(WP.xz,uSpout.xy), d2 = distance(WP.xz,uSpout.zw), h1 = sin(d1*62.-uTime*11.)*exp(-d1*3.2)+.5*sin(d1*97.-uTime*17.)*exp(-d1*5.), h2 = sin(d2*62.-uTime*11.+1.)*exp(-d2*3.2)+.5*sin(d2*97.-uTime*17.)*exp(-d2*5.); float w1 = texture2D(uNoise,WP.xz*.9+uTime*.021).r+texture2D(uNoise,WP.zx*1.3-uTime*.017).g;
   base = mix(base, vec3(.12,.10,.035), smoothstep(.45,.75,nC.r)*.5); float d = min(d1,d2), fo = smoothstep(.10,.02,d+.05*texture2D(uNoise,WP.xz*7.+uTime*.9).r); base = mix(base, vec3(.62,.66,.64), fo*.7); sBump = (h1+h2)*.0022+w1*.006; sRough = mix(.13,.5,fo); }
+else if (kd==25) { float up = texture2D(uNoise,WP.xz*.9+WP.y*.5).g; base *= mix(.8,1.3,up); sRough = .16; totalEmissiveRadiance += vec3(1.,.60,.27)*uLampOn*uAwake*mix(.05,.34,smoothstep(.35,.65,up)); } // window glass, lit from inside while people are up
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
