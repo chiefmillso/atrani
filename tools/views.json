@@ -2563,5 +2563,12 @@
   "hairpin-end": {"mode": "walk", "at": [-86, -162, 9.9], "look": [-95, -160, 12.5]},
   "park-entry": {"mode": "vespa", "at": [-38.2, -70], "look": [-26, -48]},
   "park-night": {"mode": "walk", "at": [-38.2, -70, 3.8], "look": [-20, -50, 5], "t": 21.5},
-  "hairpin-bend": {"mode": "walk", "at": [-36.2, -138, 5.8], "look": [-37, -112, 7.5]}
+  "hairpin-bend": {"mode": "walk", "at": [-36.2, -138, 5.8], "look": [-37, -112, 7.5]},
+  "church-dusk": {"mode": "fly", "at": [-20, -88, 24], "look": [75, -10, 24], "t": 20.3, "fov": 50},
+  "church-night": {"mode": "fly", "at": [40, -75, 20], "look": [90, -5, 26], "t": 22, "fov": 50},
+  "church-road": {"mode": "walk", "at": [66, -14, 14.3], "look": [92, -22, 18], "t": 22},
+  "church-east": {"mode": "walk", "at": [116, -14, 15.3], "look": [98, -18, 19], "t": 22},
+  "church-close": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 21, "fov": 50},
+  "church-late": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 2.5, "fov": 50},
+  "church-day": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 10, "fov": 50}
 }
