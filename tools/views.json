@@ -2630,5 +2630,16 @@
   "boat-c5": {"mode": "fly", "at": [9.4, -47.6, 4.75], "look": [12.0, -45.6, 4.1], "t": 11, "lens": 35, "stop": 2.8},
   "boat-c6": {"mode": "fly", "at": [-22.4, -61.6, 4], "look": [-20.4, -66.2, 2.6], "t": 18.2, "lens": 24},
   "boat-sea": {"mode": "fly", "at": [44.5, -80, 2.6], "look": [51.5, -74.5, 0.6], "t": 11, "lens": 24},
-  "boat-storm": {"mode": "boat", "at": [60, -110], "look": [10, 5, 5], "t": 14, "wx": "storm"}
+  "boat-storm": {"mode": "boat", "at": [60, -110], "look": [10, 5, 5], "t": 14, "wx": "storm"},
+  "sand-low": {"mode": "fly", "at": [10.6, -47.4, 3.75], "look": [13, -44, 3.4], "t": 10, "lens": 24},
+  "sand-walk": {"mode": "walk", "at": [-10, -73, 2], "look": [-6, -62, 1.4], "t": 16.5, "lens": 24},
+  "sand-shore": {"mode": "walk", "at": [24, -56, 2], "look": [50, -64, 0], "t": 11, "lens": 24},
+  "sand-feet": {"mode": "walk", "at": [-23, -72, 2], "look": [-19, -66, 1.6], "t": 10, "lens": 24},
+  "sand-wet": {"mode": "walk", "at": [34, -52, 1], "look": [40, -60, 0], "t": 17.6, "lens": 24},
+  "acne-a": {"mode": "walk", "at": [2.5, 1, 4.6], "look": [6.5, 14, 9], "t": 17.8, "lens": 24},
+  "acne-b": {"mode": "fly", "at": [40, -110, 22], "look": [10, 5, 18], "t": 8, "lens": 24},
+  "acne-c": {"mode": "fly", "at": [40, -110, 22], "look": [10, 5, 18], "t": 18, "lens": 24},
+  "acne-d": {"mode": "walk", "at": [-3.5, -17.6, 13.5], "look": [30, -7, 15], "t": 9, "lens": 24},
+  "low-boat": {"mode": "fly", "at": [10.9, -46.8, 3.42], "look": [13.2, -44, 3.75], "t": 10, "lens": 24, "stop": 2.8, "focus": 3},
+  "low-shore": {"mode": "fly", "at": [36, -53.4, 1.66], "look": [60, -58, 1.8], "t": 17.8, "lens": 24}
 }
