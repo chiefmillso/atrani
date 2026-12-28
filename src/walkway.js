@@ -46,25 +46,12 @@ export function buildWalkway(W, vis, col) {
   void IRON; void run;
 }
 
-// The long white front beside the clock seen from the belvedere: tiled cornice, ochre attic with oval openings, balustered roof terrace.
-const ATTIC = [[[1.2, 14.2], [4.5, 14.8]], [[4.3, 16.7], [9.2, 17.6]], [[10.9, 18.1], [17.2, 19.2]]];
-export const atticFront = (x, y, z) => z > 15.9 && ATTIC.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); return t > -.05 && t < 1.05 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < .8; });
-export function buildAttic(vis) {
-  for (const [a, b] of ATTIC) {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), F = frame(vis, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]), OC = hex('#e2a765'), z = 17.72;
-    F.box(0, .03, z, z + 1.3, l, .08, OC, K.PLASTER); F.box(0, .1, z - .28, z - .06, l + .1, .3, CAP, K.PLASTER); F.box(0, .06, z + 1.24, z + 1.42, l + .1, .3, hex('#8d877c'), K.ROOF);
-    for (let u = -l / 2 + .09; u < l / 2; u += .18) { F.box(u, .2, z - .06, z + .04, .15, .5, hex(Math.round(u * 50) % 3 ? '#b5603f' : '#9c553a'), K.PLASTER); }
-    const m = Math.max(1, Math.round(l / 4.6)); for (let i = 0; i < m; i++) { const u = -l / 2 + (i + .5) * l / m; F.ring(u, z + .62, .3, .46, .1, CAP, K.PLASTER, .62, 0, 6.2832, 20, .05); F.ring(u, z + .62, 0, .31, .085, hex('#1f1b18'), K.PLAIN, .62, 0, 6.2832, 20); if (i) F.box(u - l / m / 2, .06, z, z + 1.26, .14, .1, CAP, K.PLASTER); }
-    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) F.box(s * (l / 2 - .22 - (i % 2) * .06), .03, 12.6 + i * .52, 13.04 + i * .52, .44 + (i % 2) * .12, .07, CAP, K.PLASTER);
-  }
-}
-
 /** The tall white house closing the east end of the square, upper floors: a pair of windows a floor, the third with one long balcony. */
 export function buildVeliero(vis) {
   const F = frame(vis, [23.5, 12.5], [-.9993, -.0377]), z = 4.62, W1 = hex('#eeebe2'), l = -3.7, r = 1.05, top = 21.6;
   casement(F, l, z + 4.15, 1.1, 1.35, 1);
   casement(F, l, z + 6.75, 1.15, 1.75, 1); casement(F, r, z + 6.35, 1.2, 2.2, 0); balcony(F, vis, r, z + 6.3, 1.9, .7, W1, 0);
-  F.box(-1.3, .06, z + 9.28, z + 9.5, 10.2, .16, W1, K.PLASTER); for (const a of [l, r]) { casement(F, a, z + 9.6, 1.2, 2.2, 1); balcony(F, vis, a, z + 9.55, 2.1, .7, W1, 0); }
+  F.box(-1.3, .06, z + 9.28, z + 9.5, 10.2, .16, W1, K.PLASTER); for (const a of [l, r]) { casement(F, a, z + 9.6, 1.2, 2.2, 1); }
   for (const a of [l, r]) { casement(F, a, z + 13.05, 1.2, 2.2, a === l ? 0 : 1); balcony(F, vis, a, z + 13, 2.2, .75, W1, 0); }
   F.ring(-1.35, z + 10.9, .16, .26, .05, hex('#6d7276'), K.PLAIN, 1, 0, 6.2832, 14);
   F.box(0, .12, top - .75, top - .5, 10.8, .4, CAP, K.PLASTER); F.box(0, .06, top - .95, top - .75, 10.7, .2, CAP, K.PLASTER);
