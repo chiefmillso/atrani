@@ -542,6 +542,12 @@ for s in open_streets:
     L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < s['w'] / 2 + 2.1) & ~sea; v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .25; print('ramp cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
 # the drive up to the hotel forks off at a shallow angle: it starts where it is clear of the coast road, which keeps its level right across
 FORK = (-141.63, -191.48); _road = unary_union([LineString(s['pts']) for s in segs if s['cls'] == 'primary' and not s['cov']])
+for s in segs:   # the stair by the tunnel comes down along the house wall and ends at the edge of the road
+    q = np.asarray(s['pts'], float); k = np.hypot(*(q - (-54.17, -99.08)).T) < .3
+    if s['cls'] == 'steps' and k.any():
+        if k[0]: q, s['z'] = q[::-1], np.asarray(s['z'])[::-1]
+        s['pts'] = np.vstack([q[:-2], (-56.0, -98.9)]); s['z'] = np.r_[np.asarray(s['z'], float)[:-2], 13.05]; s['g'] = LineString(s['pts']); s['w'] = 1.4; print('tunnel stair', s['pts'][-3:].round(1).tolist(), s['z'][-3:])
+    elif s['cls'] == 'footway' and k.any(): q[k] = (-56.0, -98.9); s['pts'] = q; s['z'] = np.where(k, 13.05, np.asarray(s['z'], float)); s['g'] = LineString(q)
 for s in segs:   # nor may a stair begin in the middle of the carriageway
     if s['cls'] == 'steps' and s['g'].length > 12 and 140 < np.asarray(s['pts'])[:, 0].min():
         q = np.asarray(s['pts']); L = LineString(q); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; a, b = 0, L.length
@@ -553,7 +559,8 @@ for s in segs:
         q = np.asarray(s['pts']); e = [math.dist(q[0], FORK) < 1, math.dist(q[-1], FORK) < 1]
         if any(e): k = np.hypot(*(q - FORK).T) > 10; s['pts'] = q[k]; s['z'] = np.asarray(s['z'])[k]; s['g'] = LineString(s['pts']); print('fork trimmed', len(q), '->', int(k.sum()))
     if s['cls'] == 'primary' and not s['cov'] and s['g'].intersects(core):   # nor may the hillside lean over the carriageway anywhere
-        L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < s['w'] / 2 + 1.3) & ~sea; v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .22; print('coast road cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
+        L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < np.where((shapely.get_x(pts) > -62) & (shapely.get_x(pts) < -10) & (shapely.get_y(pts) < -10) & (shapely.get_y(pts) > -103), 7.2, s['w'] / 2 + 1.3)) & ~sea   # west of the belvedere the houses stand right on the pavement
+        v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .22; print('coast road cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
 # in town no ground may stand proud of a lane: every grid point close enough to lean over the paving is held below it
 m_ = np.full(T.shape, np.inf); _tb = box(-150, 24, 60, 215)
 for s, g in [*strips, *[(s, LineString(s['pts']).buffer(s['w'] / 2)) for s in open_streets if s['cls'] == 'steps' and _tb.intersects(s['g'])]]:
@@ -748,7 +755,7 @@ for x, y in np.array([(6, 13), (24, 16), (12, -2), (28, 2), (2, 4)]):   # piazza
     lamps.append([w.x + dv[0] * .75, w.y + dv[1] * .75, 9.0, *dv, 0])
 lamps = [l for l in lamps if not (l[5] == 1 and -8 < l[0] < 48 and l[2] > 16)]   # here the lamps stand on the belvedere side
 _bl = _road if _road.geom_type == 'LineString' else shapely.line_merge(_road)
-for x in (2, 12, 22, 32):
+for x in (2.1, 14.8, 29.2):   # three, on the town side of the road, as in the street photographs
     p = nearest_points(_bl, Point(x, -4))[0]; q = nearest_points(belv.buffer(-1.0), p)[0]; lamps.append([q.x, q.y, 13.6 + 4.1, 0, 1, 1])
 for sq, zz, side in ((terrace, TZ, _d), (playsq, PLAYZ, _d)):   # squares: along the edge above Via dei Dogi
     e = sq.buffer(-.75).exterior; k = 0
@@ -774,6 +781,13 @@ for t in (1.6, 4.4, 7.2):
     for sg in (-1, 1): o = np.array([d[1], -d[0]]) * sg; lamps.append([q.x + o[0] * 2.12, q.y + o[1] * 2.12, zz + .12, *o, 5])
 lamps = [l for l in lamps if not (yard.buffer(1).contains(Point(l[0], l[1])) and l[2] > 26) and not (td_ := Point(l[0], l[1])).distance(tl_) < 6.5 or l[5] == 2]
 lamps += [[106.1, 19.7, 26.95 + 4.1, 1, 0, 1], [106.1, 26.3, 26.95 + 4.1, 1, 0, 1], [83.4, 17.9, 31.6, 0, 1, 2], [96.4, 18.2, 31.6, 0, 1, 2], [-75.3, 214.3, 66.6, -.7, .7, 0], [-51.2, -111.8, 12.7 + 4.1, 0, 1, 1]]
+_sea = LineString([(-12, -18.9), (8, -14.1), (53.6, -4.06), (60.7, -6.5), (74.1, -19.1)])   # and none on the sea side from there to the bend
+lamps = [l for l in lamps if not (l[5] == 1 and l[2] > 16 and -13 < l[0] < 75 and _sea.distance(Point(l[:2])) < 6 and min((q_ := _sea.interpolate(_sea.project(Point(l[:2])))).y - l[1], 9) > 0)]
+_west = LineString([(-51.2, -96.2), (-46.7, -76.5), (-42.4, -56.2), (-38.4, -43.9), (-34.3, -36.3), (-25.2, -25.7), (-12, -18.9)])   # from the belvedere to the tunnel the light comes from brackets on the houses, not posts by the sea
+lamps = [l for l in lamps if not (l[5] == 1 and l[2] > 16.5 and _west.distance(Point(l[:2])) < 6 and -92 < l[1] < -18 and l[0] < -12)]   # but one post by the tunnel mouth
+for q_ in ((-34.3, -36.3), (-40.3, -49.5)):
+    p_ = Point(q_); w_ = min((nearest_points(Polygon(b_['r'][0]).exterior, p_)[0] for b_ in out if b_['top'] > 18), key=p_.distance); n_ = np.array([q_[0] - w_.x, q_[1] - w_.y]); n_ /= np.hypot(*n_); print('bracket', round(w_.x, 1), round(w_.y, 1), round(p_.distance(w_), 1)); lamps.append([w_.x + n_[0] * .75, w_.y + n_[1] * .75, 13.4 + 3.6, *n_, 0])
+lamps.append([58.3, -.85, 13.93 + 4.1, 0, 1, 1])   # the fourth: on the town side of the bend, on a pier outside the railing
 lamps = [[round(float(v), 2) for v in l] for l in lamps]
 print('lamps', len(lamps))
 
