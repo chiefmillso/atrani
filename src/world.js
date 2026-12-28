@@ -30,6 +30,7 @@ export function buildStreets(W, T, vis, col, inst) {
     for (const s of flights) for (const [e, f] of [[s.p[0], s.p[1]], [s.p.at(-1), s.p.at(-2)]]) { if (Math.hypot(e[0] - c[0], e[1] - c[1]) > .2 || Math.abs(e[2] - c[2]) > .3 || e[2] - f[2] < .12) continue; const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1, side = (p) => ((p[0] - c[0]) * (f[0] - e[0]) + (p[1] - c[1]) * (f[1] - e[1])) / l - .02;
       q = q.flatMap((p, i) => { const n = q[(i + 1) % q.length], a = side(p), b = side(n), o = a <= 0 ? [p] : []; if (a * b < 0) o.push([p[0] + (n[0] - p[0]) * a / (a - b), p[1] + (n[1] - p[1]) * a / (a - b)]); return o; }); }
     return q; };
+  const main = W.streets.filter((s) => s.k === 'primary'), onRoad = (c) => main.some((s) => s.p.some((q, i) => { if (!i) return false; const a = s.p[i - 1], dx = q[0] - a[0], dy = q[1] - a[1], t = clamp(((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)); return Math.hypot(c[0] - a[0] - dx * t, c[1] - a[1] - dy * t) < 3.8 && Math.abs(a[2] + (q[2] - a[2]) * t - c[2]) < .5; })); // the road itself is the landing there
   const rs = rng(71);
   for (const s of W.streets) {
     if (s.p.every((p) => inRing(p[0], p[1], W.piazza))) continue;
@@ -47,7 +48,7 @@ export function buildStreets(W, T, vis, col, inst) {
     if (s.el) for (let i = 0; i < n - 1; i++) { const dn = (p, h) => [p[0], p[1], p[2] + h]; // raised walkway: slab and railings
       for (const g of [vis, col]) { g.quad(dn(L[i], -.4), dn(L[i + 1], -.4), dn(R[i + 1], -.4), dn(R[i], -.4), WALLC, K.PLASTER); for (const [a, b] of [[R[i], R[i + 1]], [L[i + 1], L[i]]]) g.quad(dn(a, -.4), dn(b, -.4), dn(b, 0), dn(a, 0), WALLC, K.PLASTER); }
       for (const E of [L, R]) { const [a, b] = [E[i], E[i + 1]]; col.quad(a, b, dn(b, 1.05), dn(a, 1.05), WALLC, 0); for (const h of [.5, 1]) vis.quad(dn(a, h), dn(b, h), dn(b, h + .045), dn(a, h + .045), IRON, K.PLAIN); for (const h of [a, b]) vis.box(h[0], h[1], h[2], h[2] + 1.04, .05, .05, 0, IRON, K.PLAIN); } }
-    if (!s.br && !s.el && !(s.k === 'steps' && s.w > 4)) for (const p of [0, n - 1]) { const z = P[p][2] - .012, q = landing(P[p], hw); for (let a = 1; a < q.length - 1; a++) for (const g of [vis, col]) g.tri([...q[0], z], [...q[a], z], [...q[a + 1], z], c, k); }
+    if (!s.br && !s.el && !(s.k === 'steps' && s.w > 4)) for (const p of [0, n - 1]) { if (!road && onRoad(P[p])) continue; const z = P[p][2] - .012, q = landing(P[p], hw), e = P[p ? n - 2 : 1], l2 = (e[0] - P[p][0]) ** 2 + (e[1] - P[p][1]) ** 2 || 1, up = road ? (e[2] - P[p][2]) / l2 : 0, at = (v) => [v[0], v[1], z + up * ((v[0] - P[p][0]) * (e[0] - P[p][0]) + (v[1] - P[p][1]) * (e[1] - P[p][1]))]; for (let a = 1; a < q.length - 1; a++) for (const g of [vis, col]) g.tri(at(q[0]), at(q[a]), at(q[a + 1]), c, k); } // on a road the rounding keeps its slope
     if (s.br) viaduct(P, L, R, T, [vis, col], inst, { ...W.special.rampart, arcade: W.special.arcade }, gate);
     else if (s.k === 'primary' && !s.cov || s.k === 'tertiary') for (const [E, sg] of [[R, 1], [L, -1]]) for (let i = 0; i < n - 1; i++) {
       if (s.k === 'primary' && sg < 0 && E[i][0] > 100 && E[i][1] > -17 && E[i][1] < 82) continue; const o = off[i], mx = E[i][0] - o[0] * sg * 1.6, my = E[i][1] - o[1] * sg * 1.6; if (T.height(mx, my) > E[i][2] - .8 ) continue; // parapet only where the ground drops away
