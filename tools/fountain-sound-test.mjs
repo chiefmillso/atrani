@@ -1,0 +1,8 @@
+// How loud the fountain is at each distance, next to the other sounds, and that both spouts sit where the water lands.
+import { preview } from 'vite'; import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+const s = await preview({ preview: { port: 4203 }, base: '/', logLevel: 'error' }), b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 200 } }), errors = []; p.on('pageerror', (e) => errors.push(e.message));
+await p.goto('http://localhost:4203/?q=low&freeze'); await p.waitForFunction('window.atraniReady', null, { timeout: 45000 });
+console.log(JSON.stringify(await p.evaluate(async () => {
+  const A = atrani, S = A.sound, r = { spouts: S.spouts }; await S.start(); const c = S.ctx; S.out.gain.value = .7; const an = c.createAnalyser(); an.fftSize = 32768; S.jets.connect(an); const all = c.createAnalyser(); all.fftSize = 32768; S.crowd.connect(all); S.talk.connect(all);
+  const db = (q) => { const d = new Float32Array(q.fftSize); q.getFloatTimeDomainData(d); return +(10 * Math.log10(d.reduce((a, v) => a + v * v, 0) / d.length + 1e-12)).toFixed(1); }, wait = (t) => new Promise((f) => setTimeout(f, t)); await wait(1500);
+  for (const m of [1.5, 4, 8, 15, 30]) { A.camera.position.set(S.spouts[0][0] - m, 6.3, S.spouts[0][2]); A.camera.updateMatrixWorld(); S.square(A.camera, 1); await wait(1500); r['m' + m] = { fountain: db(an), dinner: db(all) }; } r.state = c.state; return r; })), 'errors:', JSON.stringify(errors)); await b.close(); s.httpServer.close(); process.exit(0);
