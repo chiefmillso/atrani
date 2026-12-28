@@ -2570,5 +2570,19 @@
   "church-east": {"mode": "walk", "at": [116, -14, 15.3], "look": [98, -18, 19], "t": 22},
   "church-close": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 21, "fov": 50},
   "church-late": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 2.5, "fov": 50},
-  "church-day": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 10, "fov": 50}
+  "church-day": {"mode": "fly", "at": [48, -34, 30], "look": [85, 2, 33], "t": 10, "fov": 50},
+  "lens-12": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 12},
+  "lens-24": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24},
+  "lens-35": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 35},
+  "lens-85": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 85},
+  "lens-200": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 200},
+  "filter-none": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "none"},
+  "filter-hdr": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "hdr"},
+  "filter-contrast": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "contrast"},
+  "filter-muted": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "muted"},
+  "filter-warm": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "warm"},
+  "filter-cool": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "cool"},
+  "filter-mono": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "mono"},
+  "filter-sepia": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "sepia"},
+  "filter-hdr-night": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "hdr", "t": 21}
 }

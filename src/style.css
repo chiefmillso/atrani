@@ -21,7 +21,7 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 #intro .src { opacity: .75; font-size: 14px; margin: 0; } #intro .build { opacity: .6; font-size: 13px; margin: 8px 0 0; } #load { width: 260px; height: 3px; background: var(--line); margin-bottom: 26px; } #load i { display: block; height: 100%; width: 4%; background: var(--gold); transition: width .3s; } #load.done { display: none; }
 #stick { display: none; position: absolute; left: 26px; bottom: 150px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--line); background: rgb(11 42 58 / .35); touch-action: none; } #stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); opacity: .8; }
 @media (pointer: coarse) { #stick { display: block; } .keys, #invert { display: none; } }
-@media (max-width: 1480px) { footer { flex-wrap: wrap; justify-content: center; width: max-content; gap: 8px; } #hour { width: 130px; } #places { width: 130px; } }
+@media (max-width: 1840px) { footer { flex-wrap: wrap; justify-content: center; width: max-content; gap: 8px; } #hour { width: 130px; } #places { width: 130px; } }
 @media (max-width: 900px) { footer { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); } #map { width: 120px; height: 120px; } #hour { width: 150px; } #quality, #play { display: none; } #stick { bottom: 130px; } #lede { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { #intro { transition: none; } }
 
@@ -35,3 +35,7 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 /* Phones: the view comes first. No landmark notes and no corner map; a small button still opens the full map. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) { #map, #card { display: none !important; } #mapopen { top: 14px; right: 12px; width: 64px; font-size: 0; } #mapopen::after { content: 'Map'; font-size: 14px; } #fps { top: 58px; right: 12px; width: 64px; } #stick { bottom: 206px; } }
 @media (pointer: coarse) and (max-height: 500px) { #stick { bottom: 84px; } }
+/* The controls take two rows on most desktops and four on a phone: messages stay above them. */
+@media (max-width: 1840px) { #hint { bottom: 128px; } }
+@media (max-width: 900px) { #hint { bottom: 222px; } }
+@media (max-width: 600px) { #places, #weather, #intensity, #lens, #filter, #sound { flex: 0 0 calc((100% - 16px) / 3); width: 0; padding: 0 6px; font-size: 14px; text-overflow: ellipsis; overflow: hidden; } }
