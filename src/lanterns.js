@@ -67,7 +67,7 @@ function wall(g) { g.box(-.742, 0, -.72, -.1, .02, .1, 0, IRON, K.PLAIN); arm(g,
 export const glassMat = new THREE.MeshStandardMaterial({ color: '#dde5e4', roughness: .12, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, emissive: '#ffb765', emissiveIntensity: 0 });
 export function lightGlass(on) { glassMat.opacity = .3 + .24 * on; glassMat.emissiveIntensity = on * .8; }
 export const geo = (f) => { const s = new Soup(), g = new Soup(); f(s, g); return [s, g].map((q) => { const d = q.d, n = q.nv, o = new THREE.BufferGeometry(); for (const [name, at, w] of [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['aKind', 9, 1], ['aTop', 10, 1]]) { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = d[i * 11 + at + k]; o.setAttribute(name, new THREE.BufferAttribute(a, w)); } o.setIndex(new THREE.BufferAttribute(q.i.slice(0, q.ni), 1)); return o; }); };
-export const NEAR = 22;
+export const NEAR = 33;
 /** Adds every post and bracket to the crowd, which shows the detailed one within NEAR metres. */
 export function streetLamps(lamps, mat, crowd) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
