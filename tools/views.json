@@ -2584,5 +2584,13 @@
   "filter-cool": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "cool"},
   "filter-mono": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "mono"},
   "filter-sepia": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "sepia"},
-  "filter-hdr-night": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "hdr", "t": 21}
+  "filter-hdr-night": {"mode": "walk", "at": [-60, -100, 13.3], "look": [60, -10, 24], "lens": 24, "filter": "hdr", "t": 21},
+  "arch-amalfi": {"mode": "fly", "at": [-140, -215, 19], "look": [-50, -140, 8], "fov": 45, "t": 11},
+  "arch-sea": {"mode": "fly", "at": [-48, -196, 12], "look": [-62, -155, 4], "fov": 60, "t": 11},
+  "arch-in": {"mode": "fly", "at": [-58, -170, 2.5], "look": [-62, -155, 3.5], "fov": 60, "t": 11},
+  "aerial": {"mode": "fly", "at": [40, -330, 92], "look": [-8, -60, 18], "fov": 48, "t": 16.5},
+  "amalfi-road": {"mode": "fly", "at": [-158, -232, 17], "look": [-40, -120, 10], "fov": 40, "t": 11},
+  "arch-quay": {"mode": "fly", "at": [-17, -146, 6], "look": [-36, -133, 4], "fov": 60, "t": 9},
+  "greuel": {"mode": "fly", "at": [-49.5, -90, 15.2], "look": [70, -14, 23], "t": 11.43, "lens": 35},
+  "greuel-rich": {"mode": "fly", "at": [-49.5, -90, 15.2], "look": [70, -14, 23], "t": 11.43, "lens": 35, "int": "rich"}
 }
