@@ -2,7 +2,9 @@
 
 The Italian lines are spoken by a text-to-speech model (Supertonic 3, OpenRAIL-M); the voices are synthetic, not recordings of people.
   python3 tools/build_voices.py lines out/lines.json          write the script to be spoken
+  python3 tools/build_voices.py school-lines out/school.json   the same for the children in the school yard
   python3 tools/build_voices.py mix <dir of NNN.npy> <outdir>  mix the spoken lines (44.1 kHz float32, one file a line)
+  python3 tools/build_voices.py school <dir of NNN.npy> <outdir>
 """
 import json, subprocess, sys
 import numpy as np
@@ -13,6 +15,10 @@ B=[(7,1.1,"Ma l'hai sentita, Carmela? Si sposa a giugno!"),(2,1.05,"Ma dai! Davv
 C=[(3,1.05,"Oggi il mare era una meraviglia."),(9,1.1,"Sì, l'acqua era caldissima. Siamo rimasti fino alle sette."),(4,1.05,"Domani andiamo a piedi fino ad Amalfi?"),(3,1.1,"Volentieri, ma non troppo presto, eh!"),(9,1.15,"Scusi! Ci porta il conto, per favore?"),(4,1.1,"Aspetta, prima il caffè. E il dolce al limone."),(9,1.1,"Hai ragione, il dolce al limone non si può saltare."),(3,1.1,"Due caffè e un limoncello, grazie."),(4,1.1,"Offro io stasera."),(9,1.15,"No no no, l'ultima volta hai pagato tu!")]
 G=["Ma sì, te l'ho detto ieri, no? Non mi ascolti mai.","Quest'anno i limoni sono grandi così, guarda.","E allora lui mi fa, guarda che la macchina non è mia.","Hai chiamato tua madre? Era preoccupata.","Il pesce è fresco, l'hanno preso stamattina.","Un'altra bottiglia? Ma sì, dai, siamo in vacanza.","Che caldo che faceva oggi sulla spiaggia, non si respirava.","Mio nonno abitava proprio lì, dietro la chiesa.","La domenica veniamo sempre qui, tutta la famiglia.","Passami il pane, per favore. Grazie.","Ma quanto è bella questa piazza la sera, eh?","No, guarda, secondo me la partita la perdono anche stavolta.","Il bambino vuole il gelato. Dopo, amore, dopo!","Senti, domani mattina passa il pullman alle otto e mezza.","Buonissimo, veramente buonissimo. Complimenti allo chef.","Ci siamo conosciuti a Napoli, vent'anni fa.","Un piatto di spaghetti alle vongole e una frittura mista.","Ma che dici! Non è possibile, io non ci credo.","Attento al bicchiere! Ecco, lo sapevo.","Buonasera signora, come sta? Tutto bene?","E poi abbiamo preso la barca fino a Positano.","Un po' di parmigiano? No, sul pesce no, per carità!","Le scale fino a casa sono duecento, le conto ogni giorno.","Ciao Peppe! Vieni, siediti con noi.","Abbiamo finito il vino. Cameriere!","Mia sorella arriva sabato con i bambini.","Il segreto è l'olio buono, il resto viene da sé.","Che ore sono? È già così tardi?","Domani cucino io, promesso. Parmigiana di melanzane.","Ah, che ridere! Me lo ricordo, me lo ricordo!"]
 L=A+B+C+[((i*3+1)%10,1.0+.05*(i%4),x) for i,x in enumerate(G)]
+# children at play, spoken slowly and then raised in pitch and pace together
+K=["Dai, passa la palla! Passa!", "Non vale! Non vale!", "Tocca a me! Adesso tocca a me!", "Uno, due, tre, stella!", "Aspettami! Aspettami!", "Prendimi se ci riesci!", "Maestra! Maestra, guarda!", "Gol! Gol!", "Vieni qui! Corri!", "No, io non gioco più!", "Chi arriva ultimo paga il gelato!", "Sono qui! Non mi trovi!", "Giochiamo a nascondino?", "Quattro, cinque, sei, sette, otto, nove, dieci!", "Ehi! Quella è la mia merenda!", "Ahi! Mi hai spinto!", "Bravo! Ancora! Ancora!", "Sì! Abbiamo vinto!", "Tira! Tira forte!", "Dai, muoviti!", "Ma sei matto?", "Anch'io! Anch'io voglio giocare!", "Eccolo! È lassù!", "Ah, ah, ah! Che ridere!"]
+KV=[(1,3),(2,0)] # the brighter voices
+KL=[(v,.82+.04*(i%3),x) for i,x in enumerate(K) for v in KV[i%2]]
 SR, LEAD = 44100, .1  # each loop carries a little of its own start and end, so players can loop inside the padding
 
 
@@ -28,6 +34,19 @@ def mix(src, out):
     for i in order: # the same lines a little faster, slower, higher and lower, so that no voice stands out
         p = int(rng.integers(92, 110)); c = resample_poly(clip[i], 100, p); add(m, rng.uniform(0, 47), c * .2 / rms(c) * rng.uniform(.25, 1))
     m = wrap(m, lambda x: sosfilt(butter(2, [170, 2300], 'band', fs=SR, output='sos'), x)); m /= rms(m) / .2; cutlery(m, rng, 2.2, .3); save(room(m, .55, rng), f'{out}/crowd.mp3', 64)
+
+
+def school(src, out):
+    """The yard at break: a few dozen children, some near and most further off, shouting, counting and running about."""
+    rng = np.random.default_rng(11); clip = [trim(np.load(f'{src}/{i:03d}.npy')) for i in range(len(KL))]; T = 34; m = np.zeros(T * SR); far = np.zeros(T * SR)
+    for rep in range(7):
+        for i in rng.permutation(len(KL)):
+            c = resample_poly(clip[i], 100, int(rng.integers(134, 164))); c = np.tanh(c * .2 / rms(c) * 2.2); c = c * .2 / rms(c); near = rep < 1 and rng.random() < .6; add(m if near else far, rng.uniform(0, T), c * (rng.uniform(.5, .9) if near else rng.uniform(.2, .75)))
+    far = wrap(far, lambda x: sosfilt(butter(2, [420, 3400], 'band', fs=SR, output='sos'), x)); far /= rms(far) / .2; m = m + far * .62
+    for _ in range(26): # a ball on the ground, slower and lower as it settles
+        t, gap, v = rng.uniform(0, T), rng.uniform(.3, .55), rng.uniform(.25, .6)
+        for k in range(int(rng.integers(1, 6))): q = np.arange(int(.12 * SR)) / SR; add(m, t, (np.sin(6.283 * 145 * q * (1 - q)) + .3 * rng.normal(size=len(q)) * np.exp(-q / .006)) * np.exp(-q / .028) * v); t += gap; gap *= .82; v *= .75
+    save(room(m, .5, rng), f'{out}/school.mp3', 56)
 
 
 rms = lambda a: float(np.sqrt(np.mean(a ** 2)))
@@ -61,4 +80,6 @@ def save(m, path, kbps):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'lines': json.dump(L, open(sys.argv[2], 'w'))
+    elif sys.argv[1] == 'school-lines': json.dump(KL, open(sys.argv[2], 'w'))
+    elif sys.argv[1] == 'school': school(*sys.argv[2:4])
     else: mix(*sys.argv[2:4])

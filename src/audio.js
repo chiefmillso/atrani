@@ -1,6 +1,8 @@
 /** Sea, wind, rain, thunder, bells, dogs and engine are synthesised here; only the voices in the piazza come from files (see tools/build_voices.py). */
 const TABLES = [[.3, 5.9], [10.5, 6.1], [3.4, 11.6]], TALK = 5.8, LEAD = .1; // where people sit, x east and y north, and how high their voices are
 const STROKE = 3.8, HUSH = 150; // seconds between strokes of the bell, and the least time from one striking of the hour to the next, however fast the clock is run
+const YARD = [-47, 66, 15.6]; // the square in front of the school
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const DOGS = [[-70, 95, 38, 235, 1], [-95, 185, 55, 390, .8], [95, 95, 48, 300, .9], [-20, 60, 16, 610, .55], [-75, -60, 24, 440, .7]]; // yards about the town: x, y, height, pitch of the bark, loudness
 export class Ambience {
   start() {
@@ -16,6 +18,7 @@ export class Ambience {
     const c = this.ctx, load = async (name, to) => { try { const r = await fetch(new URL(`audio/${name}.mp3`, document.baseURI)); if (!r.ok) return; const b = await c.decodeAudioData(await r.arrayBuffer()), s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = LEAD; s.loopEnd = b.duration - LEAD * 3; s.connect(to); s.start(0, LEAD + Math.random() * (s.loopEnd - LEAD)); this.loaded = (this.loaded || 0) + 1; } catch { /* no voices, the rest still plays */ } };
     this.crowd = c.createGain(); this.crowd.gain.value = 0; this.crowd.connect(this.out); load('crowd', this.crowd); this.talk = c.createGain(); this.talk.gain.value = 0; this.talk.connect(this.out);
     TABLES.forEach(([x, y], i) => { const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'exponential'; p.refDistance = 2.2; p.rolloffFactor = 1.7; p.positionX.value = x; p.positionY.value = TALK; p.positionZ.value = -y; p.connect(this.talk); load(`table-${i + 1}`, p); });
+    this.kids = c.createGain(); this.kids.gain.value = 0; const kp = c.createPanner(); kp.panningModel = 'equalpower'; kp.distanceModel = 'exponential'; kp.refDistance = 9; kp.rolloffFactor = 1.5; kp.positionX.value = YARD[0]; kp.positionY.value = YARD[2]; kp.positionZ.value = -YARD[1]; kp.connect(this.kids); this.kids.connect(this.out); load('school', kp);
   }
   /** Dinner in the piazza: loudest among the tables, a murmur in the lanes round about. */
   square(cam, people) {
@@ -49,10 +52,17 @@ export class Ambience {
   thunder(wait, near) { if (!this.ctx) return; const { f, g } = this.boom, t = this.ctx.currentTime + wait, v = 1.5 * near; f.frequency.cancelScheduledValues(t); f.frequency.setValueAtTime(90 + 420 * near * near, t); f.frequency.exponentialRampToValueAtTime(70, t + 3.5); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .09); for (let k = 1; k < 7; k++) g.gain.linearRampToValueAtTime(v * Math.exp(-k * .55) * (.5 + Math.random() * .8), t + k * .55); g.gain.linearRampToValueAtTime(0, t + 5.5); }
   /** The hour, struck slowly. */
   bell(vol, n = 1) { const c = this.ctx; if (!c) return; for (let k = 0; k < n; k++) for (const [m, a, d] of [[.5, .5, 7.5], [1, 1, 5.4], [1.19, .6, 4], [1.5, .4, 3], [2, .5, 2.4], [2.74, .25, 1.3]]) { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + .05 + k * STROKE; o.frequency.value = 392 * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * a * .13, t + .008); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); } }
+  /** The cliffs answering: distinct echoes from either side of the valley, then a long tail. Made once, as a sound that everything sent to it is stretched along. */
+  valley() {
+    if (this.cliffs) return this.cliffs; const c = this.ctx, R = c.sampleRate, n = Math.floor(R * 3.2), b = c.createBuffer(2, n, R); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / R; lp += (.34 - .08 * t) * (Math.random() * 2 - 1 - lp); d[i] = lp * .10 * Math.exp(-t / .75) * Math.min(1, t / .12); }
+      for (const [t, g, side] of [[.23, .55, 0], [.41, .5, 1], [.68, .36, 0], [.97, .27, 1], [1.38, .17, 0], [1.9, .1, 1]]) for (let k = 0; k < 26; k++) d[Math.floor((t + Math.random() * .022 * (1 + t)) * R)] += g * (side === ch ? 1 : .3) * (Math.random() < .5 ? -.24 : .34);
+      const e = Math.sqrt(d.reduce((a, v) => a + v * v, 0)); for (let i = 0; i < n; i++) d[i] /= e; } // so that the echo is as strong as what is sent, no more
+    const v = c.createConvolver(), g = c.createGain(), f = c.createBiquadFilter(); v.normalize = false; v.buffer = b; f.type = 'lowpass'; f.frequency.value = 1900; g.gain.value = .5; v.connect(f).connect(g).connect(this.out); return (this.cliffs = v);
+  }
   /** One dog barking a few times from its yard; returns how long it goes on. */
-  dog(which, cam, wait = 0) {
-    const c = this.ctx; if (!c) return 0; const [x, y, z, f0, loud] = DOGS[which], d = Math.hypot(x - cam.position.x, z - cam.position.y, y + cam.position.z), p = c.createPanner(), far = c.createBiquadFilter(), mix = c.createGain(), echo = c.createDelay(1), back = c.createGain();
-    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 45; p.rolloffFactor = 1.1; p.positionX.value = x; p.positionY.value = z; p.positionZ.value = -y; far.type = 'lowpass'; far.frequency.value = 700 + 3200 * Math.exp(-d / 120); echo.delayTime.value = .31; back.gain.value = .22; mix.gain.value = loud; mix.connect(far); mix.connect(echo).connect(back).connect(far); far.connect(p).connect(this.out);
+  dog(which, cam, wait = 0, level = 1) {
+    const c = this.ctx; if (!c) return 0; const [x, y, z, f0, loud] = DOGS[which], d = Math.hypot(x - cam.position.x, z - cam.position.y, y + cam.position.z), p = c.createPanner(), far = c.createBiquadFilter(), mix = c.createGain(), send = c.createGain();
+    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 45; p.rolloffFactor = 1.1; p.positionX.value = x; p.positionY.value = z; p.positionZ.value = -y; far.type = 'lowpass'; far.frequency.value = 700 + 3200 * Math.exp(-d / 120); mix.gain.value = loud * level; mix.connect(far); far.connect(p).connect(this.out); send.gain.value = 1 / (1 + d / 260); p.connect(send).connect(this.valley()); // the further off, the more of it is echo
     const N = 3 + Math.floor(Math.random() * 5), t0 = c.currentTime + .05 + wait; let t = t0, last;
     for (let k = 0; k < N; k++) { // a throat that snaps up and falls away, breath over it, shaped by the mouth
       const f = f0 * (.93 + Math.random() * .14), l = (.13 + Math.random() * .05) * (f0 < 320 ? 1.25 : 1), v = .75 + Math.random() * .25, o = c.createOscillator(), h = c.createBufferSource(), hg = c.createGain(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .75, t); o.frequency.exponentialRampToValueAtTime(f * 1.45, t + l * .3); o.frequency.exponentialRampToValueAtTime(f * .7, t + l); h.buffer = this.noise; hg.gain.value = 1.1;
@@ -74,7 +84,10 @@ export class Ambience {
     // only on the hour, by day, once the clock has come to rest or run on a moment
     const q = Math.floor(hour) % 24; if (this.q !== undefined && q !== this.q) this.due = n + 1.2; this.q = q;
     if (this.due && n > this.due) { this.due = 0; if (!muted && q >= 7 && q <= 22 && n - (this.rang ?? -HUSH) >= HUSH) { this.rang = n; this.bell(Math.max(.15, 1 - height / 300), q % 12 || 12); } }
+    // the school: children arriving, lessons heard through the windows, break in the yard, and everyone let out at half past one
+    if (this.kids) { const h = hour % 24, k = Math.max(.75 * smooth(7.8, 8.1, h) * (1 - smooth(8.4, 8.6, h)), .3 * smooth(8, 8.4, h) * (1 - smooth(13.3, 13.6, h)), smooth(10.2, 10.35, h) * (1 - smooth(11, 11.15, h)), .95 * smooth(13.1, 13.3, h) * (1 - smooth(13.7, 14, h))); this.play = k * (1 - Math.min(1, rain * 1.6)); s(this.kids, this.play * .62); }
     // now and then after dark a dog, and sometimes another answers from across the valley
-    if (night > .6 && rain < .3 && !muted) { this.dogs ??= n + 8 + Math.random() * 14; if (n > this.dogs) { this.dogs = n + 45 + Math.random() * 75; const a = Math.floor(Math.random() * DOGS.length), len = this.dog(a, cam); if (Math.random() < .4) this.dog((a + 1 + Math.floor(Math.random() * (DOGS.length - 1))) % DOGS.length, cam, len + .4 + Math.random() * 1.5); } } else this.dogs = undefined;
+    const town = smooth(-6, 26, -cam.position.z) * (1 - smooth(60, 150, height)); // heard up in the lanes, not down on the beach or out at sea
+    if (night > .6 && rain < .3 && !muted && town > .15) { this.dogs ??= n + 8 + Math.random() * 14; if (n > this.dogs) { this.dogs = n + 45 + Math.random() * 75; const a = Math.floor(Math.random() * DOGS.length), len = this.dog(a, cam, 0, town); if (Math.random() < .4) this.dog((a + 1 + Math.floor(Math.random() * (DOGS.length - 1))) % DOGS.length, cam, len + .4 + Math.random() * 1.5, town); } } else this.dogs = undefined;
   }
 }
