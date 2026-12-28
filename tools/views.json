@@ -2609,5 +2609,10 @@
   "lamp-close-night": {"mode": "fly", "at": [102.9, 23.8, 30.2], "look": [106.1, 26.3, 31.1], "t": 20.4, "lens": 50},
   "lamp-pair-night": {"mode": "walk", "at": [96, 23.2, 27], "look": [110, 23, 29.2], "t": 20, "lens": 24, "int": "dark"},
   "lamp-wall": {"mode": "walk", "at": [2.5, 1, 4.6], "look": [6.5, 9, 9], "t": 12, "lens": 50},
-  "lamp-row": {"mode": "walk", "at": [-3.5, -17.6, 13.5], "look": [30, -7, 16], "t": 16.5, "lens": 24}
+  "lamp-row": {"mode": "walk", "at": [-3.5, -17.6, 13.5], "look": [30, -7, 16], "t": 16.5, "lens": 24},
+  "ap-095": {"mode": "walk", "at": [2.5, 1, 4.6], "look": [6.5, 9, 5.6], "t": 12, "lens": 50, "focus": 5, "stop": 0.95},
+  "ap-12": {"mode": "walk", "at": [2.5, 1, 4.6], "look": [6.5, 9, 5.6], "t": 12, "lens": 50, "focus": 5, "stop": 1.2},
+  "ap-14": {"mode": "walk", "at": [2.5, 1, 4.6], "look": [6.5, 9, 5.6], "t": 12, "lens": 50, "focus": 5, "stop": 1.4},
+  "bokeh-095": {"mode": "walk", "at": [-49.5, -90, 13.4], "look": [70, -14, 17], "t": 21, "lens": 85, "stop": 0.95, "focus": 5},
+  "bokeh-12": {"mode": "walk", "at": [-49.5, -90, 13.4], "look": [70, -14, 17], "t": 21, "lens": 85, "stop": 1.2, "focus": 5}
 }
