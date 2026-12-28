@@ -2541,5 +2541,16 @@
   "vespa-road": {"mode": "vespa", "at": [66, -9], "look": [40, -9], "t": 16},
   "vespa-dogi": {"mode": "vespa", "at": [-12, 46], "look": [-30, 70], "t": 11},
   "vespa-night": {"mode": "vespa", "at": [-6.5, -9], "look": [-6.5, 10], "t": 22},
-  "forecourt": {"mode": "walk", "at": [84, -24, 15], "look": [106, -15, 16.5]}
+  "forecourt": {"mode": "walk", "at": [84, -24, 15], "look": [106, -15, 16.5]},
+  "crossing": {"mode": "walk", "at": [-3.5, -17.6, 13.5], "look": [30, -7, 16]},
+  "crossing-back": {"mode": "walk", "at": [36, -8.5, 13.8], "look": [5, -13.5, 14.6]},
+  "crossing-night": {"mode": "walk", "at": [-3.5, -17.6, 13.5], "look": [30, -7, 16], "t": 21.5},
+  "crossing-east": {"mode": "walk", "at": [61.5, -8.6, 14], "look": [40, -1, 16.5]},
+  "farmacia": {"mode": "walk", "at": [-23.5, -25.5, 13.4], "look": [-44, -52, 16.5]},
+  "farmacia-night": {"mode": "walk", "at": [-23.5, -25.5, 13.4], "look": [-44, -52, 16.5], "t": 21.5},
+  "tunnel-east": {"mode": "walk", "at": [-45.5, -75, 13.3], "look": [-54, -104, 16]},
+  "bend": {"mode": "walk", "at": [64, -11, 14], "look": [54, 1, 15.5]},
+  "ramp-top": {"mode": "walk", "at": [-48.9, -93, 13.6], "look": [-52.4, -106, 14]},
+  "ramp-up": {"mode": "walk", "at": [-45.8, -110, 12.7], "look": [-52, -100, 14]},
+  "ramp-air": {"mode": "fly", "at": [-38, -92, 26], "look": [-51, -106, 12.5]}
 }

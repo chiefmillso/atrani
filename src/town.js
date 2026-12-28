@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hex, rng } from './util.js';
 import { K } from './materials.js';
 import { frame, vault } from './details.js';
+import { plant } from './piazza.js';
 const IRON = hex('#24282a'), GREEN = hex('#1f5a44'), WH = hex('#ece7db'), CORB = hex('#8f8472'), CREAMC = hex('#e4dac6'), GLASS = hex('#2f3a40');
 
 export function buildTown(W, T, vis, col) { const both = (f) => { f(vis); f(col); }; terraces(W, vis, both); southRange(vis, col); niches(vis, both); westTables(W, vis, col); sportsDome(W, vis, both); }
@@ -60,8 +61,8 @@ function niches(vis, both) {
     both((g) => { F.rect(-w, w, z0, zf, D, i % 2 ? RUB : hex('#b3a58b'), K.RUBBLE, g); F.arch(g, -w, w, zf, zt, hw, zs, hw * 1.02, D, RUB, K.RUBBLE); g.quad(F.P(-w, D + .12, zf), F.P(w, D + .12, zf), F.P(w, 0, zf), F.P(-w, 0, zf), OLD, K.PLASTER); g.quad(F.P(-w, D, zt), F.P(w, D, zt), F.P(w, -.3, zt), F.P(-w, -.3, zt), OLD, K.PLASTER); for (const q of i ? i === n - 1 ? [w] : [] : [-w]) g.quad(F.P(q, D, z0), F.P(q, -1, z0), F.P(q, -1, zt), F.P(q, D, zt), RUB, K.RUBBLE); });
     F.box(0, D + .06, zf - .14, zf + .02, w * 2, .16, OLD, K.PLASTER); F.rect(-hw, hw, zf, zs, .06, WH, K.PLASTER); F.ring(0, zs, 0, hw, .06, WH, K.PLASTER, 1.02, 0, Math.PI, 18); for (let k = 0; k < 18; k++) { const t = Math.PI * k / 18, q = Math.PI * (k + 1) / 18, e = (v, d) => F.P(Math.cos(v) * hw, d, zs + Math.sin(v) * hw * 1.02); vis.quad(e(t, .06), e(q, .06), e(q, D), e(t, D), hex('#dcd6c8'), K.PLASTER); } for (const q of [-1, 1]) vis.quad(F.P(q * hw, .06, zf), F.P(q * hw, D, zf), F.P(q * hw, D, zs), F.P(q * hw, .06, zs), hex('#dcd6c8'), K.PLASTER);
     F.rect(-.95, -.2, zf, zf + .95, .08, hex('#cfc8b8'), K.PLASTER); F.ring(-.575, zf + .95, 0, .375, .08, hex('#cfc8b8'), K.PLASTER, 1, 0, Math.PI, 10); F.box(1.05, .08, zf, zf + 2.0, .72, .06, i % 2 ? GREEN : hex('#6d5a45'), K.WOOD);
-    for (const [u, c] of [[-1.3, '#4d7030'], [1.35, '#a8384a'], [.3, '#5a7a38']]) { const p = F.P(u, D - .2); vis.lathe(p[0], p[1], [[.12, zf], [.17, zf + .26], [0, zf + .26]], 7, hex('#a65f3e'), K.ROOF); vis.lathe(p[0], p[1], [[0, zf + .24], [.24, zf + .42], [.18, zf + .62], [0, zf + .7]], 6, hex(c), K.PLAIN); }
-    for (let k = 0; k < 7; k++) { const u = Math.sin(i * 7 + k * 3.1) * (w - .3), h = 13.6 + ((i * 3 + k * 5) % 9) * .2, p = F.P(u, D + .05); vis.lathe(p[0], p[1], [[0, h], [.22, h + .16], [.16, h + .42], [0, h + .55]], 5, hex(k % 3 ? '#4f6b34' : '#6b7a3a'), K.PLAIN); } }
+    for (const [u, c] of [[-1.3, '#4d7030'], [1.35, '#a8384a'], [.3, '#5a7a38']]) { const p = F.P(u, D - .2); vis.lathe(p[0], p[1], [[.12, zf], [.17, zf + .26], [0, zf + .26]], 7, hex('#a65f3e'), K.ROOF); plant(vis, p[0], p[1], zf + .24, .3, .46, 70, c === '#a8384a' ? ['#a8384a', '#c04a5c'] : []); }
+    for (let k = 0; k < 7; k++) { const u = Math.sin(i * 7 + k * 3.1) * (w - .3), h = 13.6 + ((i * 3 + k * 5) % 9) * .2, p = F.P(u, D + .05); plant(vis, p[0], p[1], h, .3, .5, 60); } }
 }
 /** Restaurant tables with white cloths and black bentwood chairs along the west quay. */
 function westTables(W, vis, col) {
