@@ -192,7 +192,7 @@ mk = lambda cls, pts, z_, w, nm='': dict(name=nm, cls=cls, pts=np.array(pts, flo
 mid_ = WO + SW / 2; foot_ = beside(tA, mid_); _r0 = np.array(_ln.interpolate(rt_(111.6, -17.6)).coords[0])
 gone = lambda s: (lambda q: s['cls'] in ('steps', 'footway', 'residential') and not s['cov'] and ((s['cls'] == 'steps' and q[:, 0].min() > 105 and q[:, 0].max() < 118 and q[:, 1].min() > -21 and q[:, 1].max() < 32) or (s['cls'] == 'residential' and np.hypot(*(q - [115.9, 30.7]).T).min() < 1.5)))(np.asarray(s['pts']))
 print('walkway replaces', [(s['cls'], np.asarray(s['pts'])[0].round()) for s in segs if gone(s)]); segs = [s for s in segs if not gone(s)]
-tl2 = np.arange(tD, tF - 1, 2.6); tl2 = np.r_[tl2, tF]; lo2 = np.interp(tl2, [tD, tE, tF - 3.5, tF], [WO + 3.1, WO + 3.1, WO + 1.1, 0]); lane2 = mk('residential', [beside(t, o) if o > .1 else _ln.interpolate(t).coords[0] for t, o in zip(tl2, lo2)], np.interp(tl2, [tD, tE, tF], [SQ, SQ, road_z(tF)]), 6.2, 'Largo Maddalena')
+tl2 = np.arange(tD, tF - 1, 2.6); tl2 = np.r_[tl2, tF]; lo2 = np.interp(tl2, [tD, tE, tF - 3.5, tF], [WO + 3.1, WO + 3.1, WO + 1.1, WO - .3]); lane2 = mk('residential', [beside(t, o) if o > .1 else _ln.interpolate(t).coords[0] for t, o in zip(tl2, lo2)], np.interp(tl2, [tD, tE, tF], [SQ, SQ, road_z(tF)]), 6.2, 'Largo Maddalena')
 lane2['wl'] = np.full(len(tl2), 3.1); lane2['wr'] = np.clip(lo2 - WO + .0, .4, 3.1)
 LX = beside((tB + tC) / 2, WO + SW - .3)
 walk_ = [mk('footway', [_r0, (_r0 + foot_) / 2, foot_], [road_z(rt_(111.6, -17.6)), zA, zA], 1.6), mk('steps', [beside(t, mid_) for t in ts_], h_, SW), mk('footway', [beside(t, mid_) for t in np.linspace(tB, tC, 5)], [LZ] * 5, SW),
@@ -536,6 +536,24 @@ def headland(T):
 hv, hf_, hl, T = headland(T)
 # the sailors' anchor stands on the outcrop between the quay and the spit; seat it on the rock surface as built
 _r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4]; _top = lambda x, y: max(_r[np.hypot(_r[:, 0] - x, _r[:, 1] - y) < .7][:, 2], default=-9); _p = max(_c, key=lambda p: min(p[2], _top(p[0] + 1.62 * math.cos(4), p[1] + 1.62 * math.sin(4)) + .35)); _q = _r[np.hypot(_r[:, 0] - _p[0], _r[:, 1] - _p[1]) < .8]
+# the hill laid over the road tunnel must not spill across the ramp that passes beside it
+for s in open_streets:
+    if s['cls'] != 'tertiary': continue
+    L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < s['w'] / 2 + 2.1) & ~sea; v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .25; print('ramp cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
+# the drive up to the hotel forks off at a shallow angle: it starts where it is clear of the coast road, which keeps its level right across
+FORK = (-141.63, -191.48); _road = unary_union([LineString(s['pts']) for s in segs if s['cls'] == 'primary' and not s['cov']])
+for s in segs:   # nor may a stair begin in the middle of the carriageway
+    if s['cls'] == 'steps' and s['g'].length > 12 and 140 < np.asarray(s['pts'])[:, 0].min():
+        q = np.asarray(s['pts']); L = LineString(q); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; a, b = 0, L.length
+        while a < 6 and _road.distance(L.interpolate(a)) < 3.7: a += .2
+        while L.length - b < 6 and _road.distance(L.interpolate(b)) < 3.7: b -= .2
+        if a > 0 or b < L.length: t = np.r_[a, c_[(c_ > a + .3) & (c_ < b - .3)], b]; s['z'] = np.interp(t, c_, s['z']); s['pts'] = np.array([L.interpolate(v).coords[0] for v in t]); s['g'] = LineString(s['pts']); print('stair starts beside the road', s['pts'][0].round(1), round(a, 1), round(L.length - b, 1))
+for s in segs:
+    if s['cls'] == 'service':
+        q = np.asarray(s['pts']); e = [math.dist(q[0], FORK) < 1, math.dist(q[-1], FORK) < 1]
+        if any(e): k = np.hypot(*(q - FORK).T) > 10; s['pts'] = q[k]; s['z'] = np.asarray(s['z'])[k]; s['g'] = LineString(s['pts']); print('fork trimmed', len(q), '->', int(k.sum()))
+    if s['cls'] == 'primary' and not s['cov'] and s['g'].intersects(core):   # nor may the hillside lean over the carriageway anywhere
+        L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < s['w'] / 2 + 1.3) & ~sea; v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .22; print('coast road cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
 # in town no ground may stand proud of a lane: every grid point close enough to lean over the paving is held below it
 m_ = np.full(T.shape, np.inf); _tb = box(-150, 24, 60, 215)
 for s, g in [*strips, *[(s, LineString(s['pts']).buffer(s['w'] / 2)) for s in open_streets if s['cls'] == 'steps' and _tb.intersects(s['g'])]]:

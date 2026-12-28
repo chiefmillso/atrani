@@ -2535,5 +2535,11 @@
   "int-gold-vivid": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 20], "t": 18.4, "int": "vivid"},
   "int-night-natural": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "natural"},
   "int-night-rich": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "rich"},
-  "int-night-vivid": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "vivid"}
+  "int-night-vivid": {"mode": "fly", "at": [25, -300, 42], "look": [10, 0, 30], "t": 21.5, "int": "vivid"},
+  "crash-quay": {"mode": "fly", "at": [60, -62, 5.5], "look": [80, -45, 4], "t": 16, "wx": "storm", "fov": 60},
+  "crash-sea": {"mode": "fly", "at": [104, -82, 4.5], "look": [80, -42, 5], "t": 16, "wx": "storm", "fov": 55},
+  "vespa-road": {"mode": "vespa", "at": [66, -9], "look": [40, -9], "t": 16},
+  "vespa-dogi": {"mode": "vespa", "at": [-12, 46], "look": [-30, 70], "t": 11},
+  "vespa-night": {"mode": "vespa", "at": [-6.5, -9], "look": [-6.5, 10], "t": 22},
+  "forecourt": {"mode": "walk", "at": [84, -24, 15], "look": [106, -15, 16.5]}
 }

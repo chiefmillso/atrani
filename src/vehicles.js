@@ -51,12 +51,14 @@ const loft = (L, n = 14) => skin(ease(L).map(([x, y, ry, rz]) => Array.from({ le
 /** Panel rising in y: [x, y, half thickness, half width]. */
 const shield = (L, n = 14) => skin(ease(L, 2).map(([x, y, rx, rz]) => Array.from({ length: n + 1 }, (_, j) => { const t = j / n * Math.PI * 2, b = Math.cos(t); return [x + Math.sin(t) * rx - b * b * .035, y, b * rz]; })), () => [-3, 0, 0]);
 const tint = (g, c, r, m) => own(g, c, r, m), CH = '#c4c8ca', BK = '#121314';
-function vespa() {
-  const R = .215; return mergeGeometries([wheel(-.6, R, 0, R, .1, 16), wheel(.62, R, 0, R, .1, 16),
+const FRONT = new Set([1, 7, 8, 9, 10, 11, 12, ...Array.from({ length: 10 }, (_, i) => 13 + i)]); // what turns with the handlebars
+const vespa = () => mergeGeometries(vespaParts());
+function vespaParts() {
+  const R = .215; return [wheel(-.6, R, 0, R, .1, 16), wheel(.62, R, 0, R, .1, 16),
     loft([[-.96, .5, .01, .01], [-.94, .5, .12, .08], [-.85, .47, .2, .15], [-.68, .45, .25, .19], [-.5, .45, .25, .2], [-.34, .47, .22, .17], [-.2, .5, .18, .12], [-.12, .47, .02, .08]]), coat(box(.62, .05, .3, .08, .27, 0)), tint(box(.4, .02, .22, .08, .302, 0), '#26282a', .9), tint(box(.1, .3, .12, -.2, .36, 0), BK),
     shield([[.3, .26, .03, .06], [.33, .3, .03, .2], [.37, .5, .028, .215], [.41, .7, .026, .2], [.44, .86, .028, .15], [.455, .94, .03, .07]]), coat(ball(.23, .15, .085, .63, .34, 0, 14, 8)), tint(rod([.62, R, .07], [.47, .9, .045], .02), CH, .3, .8), coat(rod([.52, .5, 0], [.45, .98, 0], .04, 8)),
     coat(ball(.1, .075, .12, .44, 1.0, 0)), tint(ball(.035, .062, .062, .525, 1.0, 0), '#e3eaec', .1, .1), tint(rod([.42, 1.02, -.33], [.42, 1.02, .33], .014), CH, .25, .9), ...[-1, 1].flatMap((s) => [tint(rod([.42, 1.02, s * .23], [.41, 1.02, s * .35], .02, 8), BK, .85), tint(rod([.42, 1.03, s * .2], [.4, 1.2, s * .28], .006, 4), CH, .3, .9), tint(ball(.012, .05, .05, .4, 1.22, s * .29, 10, 6), '#30363a', .08, .5), tint(rod([.46, 1.0, s * .15], [.45, .99, s * .33], .005, 4), CH, .3, .9)]),
-    tint(ball(.36, .06, .13, -.42, .745, 0, 14, 8), '#1a1614', .55), tint(ball(.2, .05, .115, -.17, .74, 0), '#1a1614', .55), tint(box(.03, .08, .1, -.945, .6, 0), '#a01414', .25), tint(box(.012, .15, .15, -.965, .42, 0, .004), '#dcdcd6', .5), tint(rod([-.55, .2, .12], [-.95, .24, .13], .035, 8), CH, .35, .8), tint(rod([-.05, .26, .1], [-.12, 0, .2], .012), BK)]);
+    tint(ball(.36, .06, .13, -.42, .745, 0, 14, 8), '#1a1614', .55), tint(ball(.2, .05, .115, -.17, .74, 0), '#1a1614', .55), tint(box(.03, .08, .1, -.945, .6, 0), '#a01414', .25), tint(box(.012, .15, .15, -.965, .42, 0, .004), '#dcdcd6', .5), tint(rod([-.55, .2, .12], [-.95, .24, .13], .035, 8), CH, .35, .8), tint(rod([-.05, .26, .1], [-.12, 0, .2], .012), BK)];
 }
 function maxi() {
   const R = .27; return mergeGeometries([wheel(-.66, R, 0, R, .12, 16), wheel(.68, R, 0, R, .1, 16),
@@ -112,9 +114,14 @@ else {
   else { float R=bk*bx(q,vec2(uDim.y*.72,.6),vec2(.035,.07),.03); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.012,.012),R); float vent=bk*bx(vec2(p.z,p.y),vec2(0.,.74),vec2(.2,.05),.02)*step(.5,fract(p.y*40.)); diffuseColor.rgb*=1.-.8*vent; }
   float py=fr>.5?.42:(old>.5?.52:.5); vec2 pq=vec2(p.z*(fr>.5?-1.:1.),p.y); float pl=max(fr*step(5.,s),bk*step(s,.6))*bx(pq,vec2(0.,py),vec2(.26,.056),.01); if (pl>.01) { vec2 g=vec2((pq.x+.2)/.4*7.,(p.y-py)/.036); float ch=step(0.,g.x)*step(g.x,7.)*step(abs(g.y),1.)*step(.16,fract(g.x))*step(fract(g.x),.84); float h=fract(sin(floor(g.x)*12.98+vSeedC*78.2+floor((g.y+1.)*2.5)*37.7+floor(fract(g.x)*3.4)*9.1)*43758.5); ch*=step(.42,h)*(abs(floor(g.x)-2.)<.1?1.:1.); vec3 pc=mix(vec3(.72,.72,.69),vec3(.03),ch); pc=abs(pq.x)>.225?vec3(.02,.08,.35):pc; diffuseColor.rgb=mix(diffuseColor.rgb,pc,pl); vR=mix(vR,.45,pl); vM*=1.-pl; }
 } }`;
-export function fleetMeshes(W) {
+/** The Vespa one rides, in two pieces so that the handlebars turn. */
+export function rideParts(colour) {
+  const P = vespaParts(), P2 = [own(rod([.405, 1.055, 0], [.375, 1.075, 0], .062, 20), '#c4c8ca', .25, .9), own(rod([.4, 1.06, 0], [.372, 1.0775, 0], .052, 20), '#ece7d6', .35), own(rod([.3725, 1.079, -.03], [.3725, 1.082, .02], .004, 4), '#a01414', .5)], make = (parts) => { const [m] = fleetMeshes({ fleet: { vespa: [[0, 0, 0, 0, 0, colour, 0]] } }, mergeGeometries(parts)); return m; };
+  return { body: make(P.filter((_, i) => !FRONT.has(i))), front: make([...P.filter((_, i) => FRONT.has(i)), ...P2]) };
+}
+export function fleetMeshes(W, shape) {
   const out = [], M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-  for (const [k, L] of Object.entries(W.fleet)) { if (!L.length) continue; const { make, M } = MODELS[k], g = make(), mat = makeMaterial({ roughness: .4 }, { lamps: 4, surface: false }), base = mat.onBeforeCompile;
+  for (const [k, L] of Object.entries(W.fleet)) { if (!L.length) continue; const { make, M } = MODELS[k], g = shape || make(), mat = makeMaterial({ roughness: .4 }, { lamps: 4, surface: false }), base = mat.onBeforeCompile;
     const U = { uAx: { value: new THREE.Vector3(M?.ax[0] ?? 9, M?.ax[1] ?? 9, M?.R ?? .1) }, uDim: { value: new THREE.Vector4(M?.x[7] ?? 1, M?.w ?? 1, M?.x[0] ?? -1, k === 'nuova' ? 1 : 0) }, uDoor: { value: M ? new THREE.Vector4(k === 'nuova' ? M.x[3] - .2 : M.x[3] + .06, M.x[5] - .12, M.x[2] + .42, M.belt[3] - .1) : new THREE.Vector4() }, uLo: { value: k === 'panda' ? .42 : k === 'estate' ? .4 : .3 } };
     mat.onBeforeCompile = (s) => { base(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aS; varying vec3 vS, vLp; flat varying float vSeedC;').replace('#include <color_vertex>', '#include <color_vertex>\nif (aS.x<-3.5) vColor.rgb=color.rgb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=aS; vLp=position; vSeedC=fract(instanceMatrix[3].x*.731+instanceMatrix[3].z*.317);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vS, vLp; flat varying float vSeedC; uniform vec3 uAx; uniform vec4 uDim, uDoor; uniform float uLo;' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\n' + BODY + '\n').replace('float sRough = roughness, sBump = 0.;', 'float sRough = vR, sBump = 0.;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM;'); }; mat.customProgramCacheKey = () => 'fleet';
