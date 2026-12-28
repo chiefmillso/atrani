@@ -6,13 +6,13 @@ const IRON = hex('#393a39'), DARK = hex('#15191a'), BRASS = hex('#7a6238'), PANE
 export const CLUSTER = [[0, .38], [.62, -.12, 0], [.62, -.12, 2.0944], [.62, -.12, 4.1888]];
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 /** A round or square bar along a path; r may change from end to end. */
-function tube(g, P, r, n = 6, c = IRON, r1 = r) {
+export function tube(g, P, r, n = 6, c = IRON, r1 = r) {
   let u = null; const rings = P.map((p, i) => { const t = unit(sub(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)])); u = unit(cross(cross(t, u || (Math.abs(t[2]) > .9 ? [1, 0, 0] : [0, 0, 1])), t)); const v = cross(t, u), k = r + (r1 - r) * i / (P.length - 1); return Array.from({ length: n }, (_, j) => { const a = (j + .5) / n * 6.28319, m = u.map((q, e) => q * Math.cos(a) + v[e] * Math.sin(a)); return [p.map((q, e) => q + m[e] * k), m]; }); });
   for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < n; j++) { const [a, b, d, e] = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; if (n > 4) g.quad(a[0], b[0], d[0], e[0], c, K.PLAIN, a[1], b[1], d[1], e[1]); else g.quad(a[0], b[0], d[0], e[0], c, K.PLAIN); }
 }
-const bez = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = 1 - t; return a.map((_, k) => s * s * s * a[k] + 3 * s * s * t * b[k] + 3 * s * t * t * c[k] + t * t * t * d[k]); });
-const spiral = (x, z, r, a0, turns, n, way = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + way * t * turns * 6.28319, q = r * (1 - .78 * t); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; });
-const ball = (g, x, y, z, r, c = IRON, n = 10) => g.lathe(x, y, Array.from({ length: 7 }, (_, i) => { const a = (i / 6 - .5) * Math.PI; return [Math.cos(a) * r, z + Math.sin(a) * r]; }), n, c, K.PLAIN);
+export const bez = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, s = 1 - t; return a.map((_, k) => s * s * s * a[k] + 3 * s * s * t * b[k] + 3 * s * t * t * c[k] + t * t * t * d[k]); });
+export const spiral = (x, z, r, a0, turns, n, way = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + way * t * turns * 6.28319, q = r * (1 - .78 * t); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; });
+export const ball = (g, x, y, z, r, c = IRON, n = 10) => g.lathe(x, y, Array.from({ length: 7 }, (_, i) => { const a = (i / 6 - .5) * Math.PI; return [Math.cos(a) * r, z + Math.sin(a) * r]; }), n, c, K.PLAIN);
 /** The lantern: four leaning panes in an iron frame, a hipped cap with a vent and a mushroom knob, and the burner inside. z: its foot. glass: where the panes go. */
 function fineLantern(g, glass, x, y, z, s) {
   const at = (r, h, i) => [x + Math.cos(CORNER[i % 4]) * r * s, y + Math.sin(CORNER[i % 4]) * r * s, z + h * s], bar = (a, b, w) => tube(g, [a, b], w * s, 4), ring = (r, h, w) => { for (let i = 0; i < 4; i++) bar(at(r, h, i), at(r, h, i + 1), w); };
@@ -66,7 +66,7 @@ function wall(g) { g.box(-.742, 0, -.72, -.1, .02, .1, 0, IRON, K.PLAIN); arm(g,
 /** Old glass, a little milky: clear enough to see the burner and the sky behind it, lit through from inside after dark. */
 export const glassMat = new THREE.MeshStandardMaterial({ color: '#dde5e4', roughness: .12, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, emissive: '#ffb765', emissiveIntensity: 0 });
 export function lightGlass(on) { glassMat.opacity = .3 + .24 * on; glassMat.emissiveIntensity = on * .8; }
-const geo = (f) => { const s = new Soup(), g = new Soup(); f(s, g); return [s, g].map((q) => { const d = q.d, n = q.nv, o = new THREE.BufferGeometry(); for (const [name, at, w] of [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['aKind', 9, 1], ['aTop', 10, 1]]) { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = d[i * 11 + at + k]; o.setAttribute(name, new THREE.BufferAttribute(a, w)); } o.setIndex(new THREE.BufferAttribute(q.i.slice(0, q.ni), 1)); return o; }); };
+export const geo = (f) => { const s = new Soup(), g = new Soup(); f(s, g); return [s, g].map((q) => { const d = q.d, n = q.nv, o = new THREE.BufferGeometry(); for (const [name, at, w] of [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['aKind', 9, 1], ['aTop', 10, 1]]) { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = d[i * 11 + at + k]; o.setAttribute(name, new THREE.BufferAttribute(a, w)); } o.setIndex(new THREE.BufferAttribute(q.i.slice(0, q.ni), 1)); return o; }); };
 export const NEAR = 22;
 /** Adds every post and bracket to the crowd, which shows the detailed one within NEAR metres. */
 export function streetLamps(lamps, mat, crowd) {
