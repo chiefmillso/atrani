@@ -363,7 +363,18 @@ beaches = [b.union(beach.intersection(box(50, -52, 84, -20))).buffer(.05) if b.i
 m = (X > 61) & (Y < 8) & (dd < 34) & shapely.contains_xy(seaward, X, Y) & ~sea; fix[m] = np.minimum(2.2, .05 + dl[m] * .11)
 m = shapely.contains_xy(quay.buffer(1.2), X, Y); fix[m & ~sea] = 1.9; print('quay', round(quay.area), 'm2')
 # concrete promenade below the lower road at the west end, with boat stores under the road, from aerial photographs
-low_road = next(s for s in open_streets if s['cls'] == 'tertiary' and s['pts'][0][0] < -50); LR = LineString(low_road['pts']); LC = np.r_[0, np.cumsum(np.hypot(*np.diff(low_road['pts'], axis=0).T))]
+low_road = next(s for s in open_streets if s['cls'] == 'tertiary' and s['pts'][0][0] < -50)
+def seaward_(p): p = np.asarray(p, float); w = np.clip((-50 - p[..., 0]) / 14, 0, 1); w = w * w * (3 - 2 * w); return p + (w * (p[..., 1] < -138))[..., None] * 2.1 * np.array([.42, -.91])
+for s in segs:   # both legs of the hairpin stand two metres further out, which leaves the upper one its full width in front of the rock over the road tunnel
+    if s is low_road or (s['cls'] in ('path', 'steps') and np.hypot(*(np.asarray(s['pts'], float)[-1] - (-93.62, -161.76))) < .2):
+        q = np.asarray(s['pts'], float).copy(); k = slice(None) if s is low_road else slice(-1, None); q[k] = seaward_(q[k]); s['pts'] = q; s['g'] = LineString(q)
+for s in segs:   # the promenade path ends at the raised walk along the car park, not across the way in
+    q = np.asarray(s['pts'], float)
+    if s['cls'] == 'footway' and np.hypot(*(q - (-31.4, -57.8)).T).min() < .4 and len(q) > 20:
+        if q[0, 1] > q[-1, 1]: q = q[::-1]; s['z'] = np.asarray(s['z'])[::-1]
+        k = q[:, 1] < -63.5; s['pts'] = np.vstack([q[k], (-30.6, -62.9)]); s['z'] = np.r_[np.asarray(s['z'], float)[k], 3.2]; s['g'] = LineString(s['pts']); print('promenade path ends', s['pts'][-2:].round(1).tolist())
+_x = lambda s: s['cls'] == 'footway' and len(s['pts']) == 2 and min(np.hypot(*(np.asarray(s['pts'], float) - (-30.4, -53.4)).T)) < .3; segs = [s for s in segs if not _x(s)]; open_streets = [s for s in open_streets if not _x(s)]
+LR = LineString(low_road['pts']); LC = np.r_[0, np.cumsum(np.hypot(*np.diff(low_road['pts'], axis=0).T))]
 WZ = 2.75; west = Polygon([(-38.5, -74.8), (-41.9, -89.5), (-43.8, -100), (-39.8, -111), (-34.9, -120.6), (-33.4, -127.3), (-34.9, -134.4), (-38.5, -143), (-42.5, -146.5), (-37, -152), (-30, -149), (-24.8, -141), (-22.6, -130), (-23, -117), (-26.5, -105), (-29, -94), (-29.6, -75)]).difference(LR.buffer(low_road['w'] / 2 + .1)); west = max(getattr(west, 'geoms', [west]), key=lambda g: g.area)
 m = shapely.contains_xy(west.buffer(.8), X, Y) & ~shapely.contains_xy(LR.buffer(low_road['w'] / 2), X, Y); fix[m] = 1.9; sea = sea & ~m
 wwall = [[round(float(v), 2) for v in (*LR.interpolate(t).coords[0], np.interp(t, LC, low_road['z']))] for t in np.arange(LR.project(Point(-38.5, -143)), LR.project(Point(-39.4, -78.5)), 1.0)]
@@ -540,6 +551,15 @@ _r = hv * .02; _n = np.hypot(_r[:, 0] - 77.6, _r[:, 1] + 42.3); _c = _r[_n < 3.4
 for s in open_streets:
     if s['cls'] != 'tertiary': continue
     L = LineString(s['pts']); c_ = np.r_[0, np.cumsum(np.hypot(*np.diff(s['pts'], axis=0).T))]; m = (shapely.distance(L, pts) < s['w'] / 2 + 2.1) & ~sea; v = np.interp(shapely.line_locate_point(L, pts[m]), c_, s['z']) - .25; print('ramp cleared', int((T[m] > v).sum())); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
+# the hairpin down to the beach, from street photographs: a clean cut on the hill side, a plain wall between the two levels, open water outside the lower one
+_t = shapely.line_locate_point(LR, pts); _a, _b = [shapely.get_coordinates(shapely.line_interpolate_point(LR, np.clip(_t + e, 0, LR.length))).reshape(*T.shape, 2) for e in (-.6, .6)]; _hz = np.interp(_t, LC, low_road['z']); _off = shapely.distance(LR, pts)
+_right = (_b[..., 0] - _a[..., 0]) * (Y - _a[..., 1]) - (_b[..., 1] - _a[..., 1]) * (X - _a[..., 0]) < 0; _tH = LR.project(Point(-93.6, -165.6)); _tA, _tB = LR.project(Point(-41.74, -118.68)), LR.project(Point(-36.59, -116.84))
+m = _right & (_t > LR.project(Point(-56, -144))) & (_t < _tH - 3) & (_off < 6.2); T[m] = np.minimum(T[m], _hz[m] - .25); TG[m] = np.minimum(TG[m], T[m])
+m = shapely.contains_xy(Polygon([(-37, -76), (-28.5, -76), (-28.5, -62), (-32, -60), (-32, -44), (-36.5, -52)]), X, Y); T[m] = np.minimum(T[m], 2.7); TG[m] = np.minimum(TG[m], 2.7)   # under the way into the car park
+_low = LineString([LR.interpolate(t) for t in np.linspace(_tH, _tB, 160)]); _lowz = np.interp(_tH + shapely.line_locate_point(_low, pts), LC, low_road['z']); _loop = Polygon([LR.interpolate(t) for t in np.linspace(_tA, _tB, 320)]).buffer(0)
+m = shapely.contains_xy(_loop, X, Y); v = np.minimum(_lowz[m], _hz[m]) - .25; T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v)
+m = shapely.contains_xy(Polygon([(-106, -169), (-96, -169), (-95.5, -164.8), (-99.5, -162.8), (-103, -163.5)]).buffer(.8), X, Y); T[m] = np.minimum(T[m], 9.6); TG[m] = np.minimum(TG[m], 9.6)   # the rock stops short of the pavilion's windows
+m = _right & (_t > _tH + 7) & (X < -52) & (_off < 34) & (Y < -148) & ~shapely.contains_xy(_loop, X, Y); v = -.5 - .19 * np.clip(_off[m] - 4, 0, 10); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v); lid['h'] = [round(float(v), 2) for v in TG[r0:r1, c0:c1].ravel()]; print('hairpin: opened to the sea', int(m.sum()))
 # the drive up to the hotel forks off at a shallow angle: it starts where it is clear of the coast road, which keeps its level right across
 FORK = (-141.63, -191.48); _road = unary_union([LineString(s['pts']) for s in segs if s['cls'] == 'primary' and not s['cov']])
 for s in segs:   # the stair by the tunnel comes down along the house wall and ends at the edge of the road
@@ -723,6 +743,7 @@ for o in out:
     elif o.get('old') and Point(31, 9).distance(g.centroid) < 5: o['top'] = 21.6
     elif o.get('old') == 2: o['old'] = 1; o['top'] = 17.4   # the house closing the west end
     if g.exterior.distance(LineString(backpath)) < 3 and c.x < -96 and c.y > 150: o['cream'] = 1   # smooth cream house with red-brown frames behind the playground
+    if o['top'] > 20 and Point(-102, -166.3).distance(g.centroid) < 5: o['top'] = 19.4   # low pavilion above the hairpin
     if g.buffer(.5).contains(Point(-100, 142)): o['top'] = 33.0; o['cream'] = 2
     if g.distance(Point(-54, 66)) < 6 and max(g.exterior.distance(Point(p)) for p in [(-54, 72)]) < 3 and c.x < -48 or g.exterior.distance(Point(-60, 76.5)) < 1.2: o['sch'] = 1
 belv = unary_union(cells).buffer(.02); belv = belv.union(belv.buffer(4.5).intersection(_road.buffer(6))).difference(_road.buffer(3.28, cap_style=2)).difference(LineString([p for p, _ in DECKS[:3]]).buffer(1.2, cap_style=2)).difference(unary_union([Polygon(o['r'][0]).buffer(.02) for o in out if not o.get('bel') and Polygon(o['r'][0]).distance(belv) < 6])); belv = max(getattr(belv, 'geoms', [belv]), key=lambda g: g.area).buffer(-.25, join_style=2).buffer(.25, join_style=2).simplify(.12); print('belvedere', round(belv.area), [round(v) for v in belv.bounds], 'cells', len(cells), 'school', [(o['s'], o['top']) for o in out if o.get('sch')])
@@ -773,7 +794,7 @@ for (ta_, ra_, _), (tb_, rb_, _) in zip(ARC, ARC[1:]):
     if t < 1: continue
     q, q1 = DL.interpolate(t), DL.interpolate(t + .5); d = np.array([q1.x - q.x, q1.y - q.y]); d /= np.hypot(*d); o = np.array([d[1], -d[0]])
     if -45 < q.x < 62: e = np.array([q.x, q.y]) + o * 3.62; lamps.append([*e, max(3.0, float(ground(*e)[0])) + 4.2, *o, 4])
-for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17), (-26, -50), (-2, -46)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
+for x, y in [(-14, -30), (-2.6, -26), (24, -25), (44, -17)]: lamps.append([x, y, 3.0 + 4.1, 0, 1, 1])   # car park and promenade
 for x, y in [(67.2, -23.2), (75.2, -31.2), (98.5, -30.5)]: lamps.append([x, y, QZ + 4.1, 0, 1, 1])   # along the quay
 bl = LineString(beachway['pts']); lamps = [l for l in lamps if not (l[5] == 2 and bl.distance(Point(l[:2])) < 2)]   # the passage is lit by uplights at the foot of its walls
 for t in (1.6, 4.4, 7.2):
@@ -787,6 +808,8 @@ _west = LineString([(-51.2, -96.2), (-46.7, -76.5), (-42.4, -56.2), (-38.4, -43.
 lamps = [l for l in lamps if not (l[5] == 1 and l[2] > 16.5 and _west.distance(Point(l[:2])) < 6 and -92 < l[1] < -18 and l[0] < -12)]   # but one post by the tunnel mouth
 for q_ in ((-34.3, -36.3), (-40.3, -49.5)):
     p_ = Point(q_); w_ = min((nearest_points(Polygon(b_['r'][0]).exterior, p_)[0] for b_ in out if b_['top'] > 18), key=p_.distance); n_ = np.array([q_[0] - w_.x, q_[1] - w_.y]); n_ /= np.hypot(*n_); print('bracket', round(w_.x, 1), round(w_.y, 1), round(p_.distance(w_), 1)); lamps.append([w_.x + n_[0] * .75, w_.y + n_[1] * .75, 13.4 + 3.6, *n_, 0])
+lamps = [l for l in lamps if not (l[5] == 1 and l[2] < 14 and l[1] < -118 and LR.distance(Point(l[:2])) < 7)] + [[-57.75, -150.4, 10.5, .42, -.91, 0]]   # no posts on the hairpin: one bracket on the wall between its levels
+lamps = [l for l in lamps if not (l[5] == 1 and abs(l[0] + 9.2) < 1 and abs(l[1] + 45.7) < 1)] + [[-30.0 + .92 * t + .2, -61.8 + .392 * t - .46, 3.2 + 4.1, 0, 1, 1] for t in (3, 14, 26, 39)]   # along the walk on the beach side of the car park
 lamps.append([58.3, -.85, 13.93 + 4.1, 0, 1, 1])   # the fourth: on the town side of the bend, on a pier outside the railing
 lamps = [[round(float(v), 2) for v in l] for l in lamps]
 print('lamps', len(lamps))

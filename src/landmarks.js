@@ -3,6 +3,8 @@ import { hex, inRing } from './util.js';
 import { buildPassage } from './passage.js';
 import { K } from './materials.js';
 import { bellTower } from './town.js';
+import { railing } from './world.js';
+import { plant } from './piazza.js';
 const WHITE = hex('#efe9dc'), CREAM = hex('#e6dcc6'), TUFA = hex('#a58a68'), GREY = hex('#8d867a'), IRON = hex('#2a2c2c'), MAJ = hex('#b9a04a'), MAJG = hex('#4f7f57'), DARK = hex('#2b2620');
 const arc = (r, z, n = 8, k = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * Math.PI / 2; return [Math.cos(t) * r, z + Math.sin(t) * r * k]; });
 
@@ -12,7 +14,7 @@ export function buildLandmarks(W, T, vis, col, inst) {
   { const d = W.special.duomo; both((g) => { g.prism(d.ring, d.z - 4, d.z + 15, CREAM, K.PLASTER, hex('#a8623f'), K.TILE); }); vis.box(d.c[0] + 26, d.c[1] + 16, d.z, d.z + 24, 7, 7, .15, WHITE, K.PLASTER); vis.lathe(d.c[0] + 26, d.c[1] + 16, [[2.6, d.z + 24], [2.6, d.z + 29], ...arc(2.6, d.z + 29, 6, 1.4)], 16, MAJG, K.MAJOLICA); }
   { let q = 5; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (const [x, y, r, z] of W.searocks) both((g) => { const c = hex(['#5d574e', '#6e675c', '#4f4a43', '#7b7468'][Math.floor(rnd() * 4)]); if (g === vis) boulder(g, x, y, z ?? .1 + rnd() * .5, r, rnd, c); }); }
   headland(W.special.rampart, vis, both);
-  W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both); for (const r of W.breakwaters) both((g) => rocks(r, g)); westQuay(W.special.westquay, vis, both, T); belvedere(W, vis, both, col); school(vis, both, inst, W.special.squares[0].z); anchor(W.special.anchor, vis, col);
+  W.groynes.forEach((l, i) => both((g) => groyne(l, g, T, i ? -1 : 1))); riverMouth(W, vis, both, col); for (const r of W.breakwaters) both((g) => rocks(r, g)); westQuay(W.special.westquay, vis, both, T); belvedere(W, vis, both, col); school(vis, both, inst, W.special.squares[0].z); anchor(W.special.anchor, vis, col);
 }
 function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let x = Math.min(...xs); x < Math.max(...xs); x += 2.1) for (let y = Math.min(...ys); y < Math.max(...ys); y += 2.1) { const a = x + rnd(), b = y + rnd(); if (inRing(a, b, ring)) { let e = 1e9; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.min(1, Math.max(0, ((a - p[0]) * dx + (b - p[1]) * dy) / (dx * dx + dy * dy))); e = Math.min(e, Math.hypot(a - p[0] - dx * t, b - p[1] - dy * t)); }); // a ridge about 2.5 m clear of the sea
@@ -43,7 +45,7 @@ function westQuay(s, vis, both, T) {
   const E = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * 2.95, p[1] - (b[0] - a[0]) / l * 2.95, p[2], (b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
   // masonry face below the upper bend, with one large blind arch
   { const U = s.upper, m = U.length, F = U.map((p, i) => { const a = U[Math.max(0, i - 1)], b = U[Math.min(m - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l; return [p[0] - dy * 3, p[1] + dx * 3, p[2], dx, dy]; });
-    for (let i = 1; i < m; i++) if (F[i][1] < -107.8) both((g) => g.wall(F[i], F[i - 1], Math.min(T.height(F[i][0] - F[i][4] * 2, F[i][1] + F[i][3] * 2), F[i][2] - 1) - 1, Math.min(F[i][2], F[i - 1][2]) + .02, hex('#b3a48b'), K.RUBBLE)); }
+    for (let i = 1; i < m; i++) if (F[i][1] < -107.8 && F[i][1] > -108.6) both((g) => g.wall(F[i], F[i - 1], Math.min(T.height(F[i][0] - F[i][4] * 2, F[i][1] + F[i][3] * 2), F[i][2] - 1) - 1, Math.min(F[i][2], F[i - 1][2]) + .02, hex('#b3a48b'), K.RUBBLE)); }
   for (let i = 1; i < n; i++) both((g) => g.wall(E[i - 1], E[i], z - .6, Math.min(E[i - 1][2], E[i][2]) + .02, WALL, K.RUBBLE));
   for (let i = 3; i < n - 3; i += 5) { const e = E[i], h = e[2] - z - .3; if (h < 1.3) continue; const r = Math.min(1.75, h * .92), sp = z + h - r, N = 10, at = (u, v, d) => [e[0] + e[3] * u + e[4] * d, e[1] + e[4] * u - e[3] * d, v]; for (const [R0, R1, c, k, d] of [[0, r, hex('#2c2723'), K.PLAIN, .05], [r, r + .3, hex('#9a5f42'), K.BRICK, .07]]) for (let j = 0; j < N; j++) { const p = Math.PI * j / N, q = Math.PI * (j + 1) / N; vis.quad(at(Math.cos(p) * R0, sp + Math.sin(p) * R0, d), at(Math.cos(p) * R1, sp + Math.sin(p) * R1, d), at(Math.cos(q) * R1, sp + Math.sin(q) * R1, d), at(Math.cos(q) * R0, sp + Math.sin(q) * R0, d), c, k); } if (sp > z) vis.quad(at(-r, z, .05), at(r, z, .05), at(r, sp, .05), at(-r, sp, .05), hex('#2c2723'), K.PLAIN); }
   Q.forEach((p, i) => { const q = Q[(i + 1) % Q.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), sea = (o) => o[1] < -96 && !P.some((w) => Math.hypot(w[0] - o[0], w[1] - o[1]) < 4.2); if (!sea(p) || !sea(q) || l < .4) return; const a = Math.atan2(q[1] - p[1], q[0] - p[0]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; for (const h of [.35, .7, 1.05]) vis.box(m[0], m[1], z + h, z + h + .05, l, .05, a, IRON, K.PLAIN); for (let t = 0; t < l; t += 1.8) vis.box(p[0] + (q[0] - p[0]) * t / l, p[1] + (q[1] - p[1]) * t / l, z, z + 1.1, .07, .07, a, IRON, K.PLAIN); both((g) => { if (g !== vis) g.wall(p, q, z, z + 1.1, EDGE, 0); }); });
@@ -56,10 +58,15 @@ function groyne(l, g, T, side) {
   row(0, .45, .95, 1.15, .2); row(1.2, .4, 1.05, 1.2, .25); if (east) { row(.4, .5, 1, 1.3, .75); row(2.2, .35, .9, 1.2, .15); }
 }
 /** Culvert mouth and broad-topped wall along the seaward edge of the car park. */
-function riverMouth(W, vis, both) {
-  const P = [[8.85, -45.15], [1.15, -48.45], [-22.84, -58.7]], SW = hex('#b59f84'), TOPC = hex('#cdbb9f'), GAP = [15.2, 17.6];
-  const seg = (a, b, t0, t1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], m = (t0 + t1) / 2, x = a[0] + d[0] * m, y = a[1] + d[1] * m, an = Math.atan2(d[1], d[0]); both((g) => g.box(x, y, 2.3, 3.5, t1 - t0, .75, an, SW, K.STONE)); vis.box(x, y, 3.5, 3.6, t1 - t0 + .1, .95, an, TOPC, K.PLASTER); };
-  const l1 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]); seg(P[0], P[1], -.5, 8.7); seg(P[1], P[2], 0, GAP[0]); seg(P[1], P[2], GAP[1], l1);
+function riverMouth(W, vis, both, col) {
+  const P = [[8.85, -45.15], [1.15, -48.45], [-22.84, -58.7]], SW = hex('#b59f84');
+  // paved walk one step above the car park, lamps along its inner edge and a railing over the beach; a gap in the railing leads down to the sand
+  const W0 = [-31.4, -62.4], E0 = [8.95, -45.1], wl = Math.hypot(E0[0] - W0[0], E0[1] - W0[1]), wd = [(E0[0] - W0[0]) / wl, (E0[1] - W0[1]) / wl], at2 = (t, o, z) => [W0[0] + wd[0] * t + wd[1] * o, W0[1] + wd[1] * t - wd[0] * o, z], Zw = 3.2, OUT = 2.3, g0 = 17.8, g1 = 20.2, PV = hex('#b3a894'), KB = hex('#938b7f'), river = (t) => t > 30.6 && t < 38.6;
+  for (let t = 0; t < wl; t += .5) { const e = Math.min(wl, t + .5); both((g) => { g.quad(at2(t, -.35, Zw), at2(t, OUT, Zw), at2(e, OUT, Zw), at2(e, -.35, Zw), PV, K.SLAB); g.wall(at2(e, -.35, 0), at2(t, -.35, 0), 2.9, Zw, KB, K.PLASTER); g.wall(at2(t, OUT, 0), at2(e, OUT, 0), river(t) ? 2.5 : 1, Zw, SW, K.STONE); }); }
+  both((g) => { g.wall(at2(0, -.35, 0), at2(0, OUT, 0), 1.5, Zw, SW, K.STONE); g.wall(at2(wl, OUT, 0), at2(wl, -.35, 0), 1.5, Zw, SW, K.STONE); g.box(...at2((g0 + g1) / 2, OUT + .3, 0).slice(0, 2), 1.5, 2.95, g1 - g0, .6, Math.atan2(wd[1], wd[0]), SW, K.STONE); });
+  for (const [a, b] of [[1.6, g0], [g1, wl]]) { const n = Math.round((b - a) / 1.9); for (let i = 0; i < n; i++) railing(at2(a + (b - a) * i / n, OUT - .1, Zw), at2(a + (b - a) * (i + 1) / n, OUT - .1, Zw), [vis, col]); }
+  { const F = [[-35, -75], [-29.8, -75], [-29.8, -64.2], at2(0, OUT, 0), at2(0, -.35, 0), [-33.3, -64.2]]; both((g) => { g.poly(F, [], 3.19, PV, K.SLAB); g.wall(F[0], F[1], 1.5, 3.19, SW, K.STONE); g.wall(F[1], F[2], 1.5, 3.19, SW, K.STONE); g.wall(F[2], F[3], 1.5, 3.19, SW, K.STONE); }); for (let i = 0; i < 6; i++) railing([-29.9, -75 + i * 1.8, 3.19], [-29.9, -75 + (i + 1) * 1.8, 3.19], [vis, col]); railing([-29.9, -64.2, 3.19], at2(1.6, OUT - .1, Zw), [vis, col]); }
+  { const p = at2(2.6, -1.5, 0), an = Math.atan2(wd[1], wd[0]); both((g) => g.box(p[0], p[1], 3, 4.05, 2.1, 1.5, an, hex('#a79c8a'), K.RUBBLE)); plant(vis, p[0], p[1], 4.0, .9, 1.2, 150, [], .16, 6); const m = at2(4.6, -1.3, 0); both((g) => g.box(m[0], m[1], 3, 4.55, .34, .28, an, hex('#24509a'), K.PLAIN)); } // sago palm in a stone planter, and the parking meter
   const d = [(P[2][0] - P[0][0]), (P[2][1] - P[0][1])], l = Math.hypot(...d), u = [d[0] / l, d[1] / l], n = [-u[1], u[0]], c = [1.05, -48.5], an = Math.atan2(u[1], u[0]), at = (a, o) => [c[0] + u[0] * a + n[0] * o, c[1] + u[1] * a + n[1] * o]; // n points out to sea
   const A = at(-3, .1), B = at(3, .1), q = (p, z) => [p[0], p[1], z]; vis.quad(q(A, -1), q(B, -1), q(B, 1.95), q(A, 1.95), hex('#0d0c0b'), K.PLAIN);
   { const p = at(0, .2); vis.box(p[0], p[1], 1.9, 2.4, 7.4, .5, an, hex('#a8977f'), K.PLASTER); for (const e of [-3.3, 0, 3.3]) { const p = at(e, .2); both((g) => g.box(p[0], p[1], -1, 2, e ? .7 : .45, .5, an, hex('#9b8b75'), K.STONE)); } }
