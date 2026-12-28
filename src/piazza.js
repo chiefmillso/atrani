@@ -1,3 +1,4 @@
+import { sunshade } from './sunshades.js';
 import { hex, rng } from './util.js';
 import { K } from './materials.js';
 import { frame } from './details.js';
@@ -50,7 +51,7 @@ export function buildPiazza(W, vis, col) {
   // easel with the day's dishes
   { const x = 7.6, y = 6.9, a = 5.34, C = Math.cos(a), S = Math.sin(a), P = (u, v, h) => [x + u * C - v * S, y + u * S + v * C, z + h], leg = (p, q) => { for (const [i, j] of [[.022, 0], [0, .022]]) vis.quad([p[0] - i, p[1] - j, p[2]], [p[0] + i, p[1] + j, p[2]], [q[0] + i, q[1] + j, q[2]], [q[0] - i, q[1] - j, q[2]], WOOD, K.WOOD); }; leg(P(-.38, .1, 0), P(-.05, 0, 1.75)); leg(P(.38, .1, 0), P(.05, 0, 1.75)); leg(P(0, -.55, 0), P(0, -.03, 1.7)); const q = [[-.36, .72], [.36, .72], [.36, 1.55], [-.36, 1.55]].map(([u, h]) => P(u, .1 - h * .04, h)); vis.quad(...q, hex('#eceae2'), K.PLAIN); for (let i = 0; i < 6; i++) vis.quad(...[[-.27, 0], [.12 + (i % 3) * .07, 0], [.12 + (i % 3) * .07, .022], [-.27, .022]].map(([u, h]) => P(u, .075, .86 + i * .1 + h)), hex(i === 5 ? '#a33a2c' : '#4a4d52'), K.PLAIN); col.box(x, y, z, z + 1.6, .6, .5, a, WOOD, 0); }
   // tall parasol, folded and tied
-  { const x = 9.2, y = 3.1, N = 16, prof = [[.04, 1.05], [.2, 1.12], [.24, 1.35], [.17, 1.75], [.2, 2.2], [.15, 2.9], [.08, 3.5], [.03, 3.8]]; vis.lathe(x, y, [[.32, z], [.32, z + .08], [.035, z + .1], [.035, z + 3.95], [0, z + 4]], 10, hex('#d8d3c6'), K.PLAIN); for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const p = (k, m) => { const t = m / N * 6.283, r = prof[k][0] * (m % 2 ? .62 : 1.1); return [x + Math.cos(t) * r, y + Math.sin(t) * r, z + prof[k][1]]; }; vis.quad(p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i), hex(i % 2 ? '#d5cdba' : '#e9e3d3'), K.CLOTH); } vis.lathe(x, y, [[.18, z + 1.72], [.2, z + 1.76], [.18, z + 1.8]], 10, hex('#7a7468'), K.PLAIN); col.box(x, y, z, z + 3, .5, .5, 0, WOOD, 0); }
+  sunshade('tall', 9.2, 3.1, z, 1, .3); col.box(9.2, 3.1, z, z + 3, .5, .5, 0, WOOD, 0);
   // drain cover, and tubs along the northern houses
   vis.box(9.2, 9.3, z - .02, z + .012, .75, .6, .3, hex('#2c2b2a'), K.PLAIN); for (let i = 0; i < 5; i++) vis.box(9.2 + Math.cos(.3) * (i - 2) * .13, 9.3 + Math.sin(.3) * (i - 2) * .13, z, z + .016, .03, .48, .3, hex('#57544f'), K.PLAIN);
   for (const [x, y, k, b, t] of [[5.3, 16.2, .85, PINK], [12.6, 17.7, 1, RED], [15.3, 18.1, .9, ['#f1efe8']], [22.6, 14.6, 1.1, RED], [22.5, 17.9, .9, PINK], [22.7, 10.2, 1, ['#e9d36a', '#f1efe8'], 1.5]]) TUB(x, y, k, b, t);

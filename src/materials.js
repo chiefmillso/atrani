@@ -1,3 +1,4 @@
+import { TREAD_GLSL } from './tread.js';
 import * as THREE from 'three';
 import { SURF, surfSize } from './shore.js'; import { FLOOD_GLSL, floodState } from './floods.js';
 import { rng } from './util.js';
@@ -32,7 +33,7 @@ function noiseTexture() {
 export const shared = { uHead: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(0, 0, -1) }, ...surfSize, ...floodState, uWet: { value: 0 }, uGust: { value: .25 },
   uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uLampK: { value: 1 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
-  uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) },
+  uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) }, uTread: { value: null },
 };
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
@@ -63,6 +64,7 @@ vec3 dents(vec2 p, float seed){ vec2 g=floor(p), f=p-g; vec3 s=vec3(0.); for(int
 /** Rounded stones lying loose: slope in xy, height in z, the shade they throw round them in w. dens: how many of the places are taken. */
 vec4 stones(vec2 p, float dens, out float id){ vec2 g=floor(p), f=p-g; vec4 s=vec4(0.); id=0.; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 o=vec2(i,j), c=g+o; float e=h21(c+3.7); if(e>dens) continue; float a=h21(c), b=h21(c+7.); vec2 q=f-o-.15-.7*vec2(a,b), ax=vec2(cos(a*40.),sin(a*40.)), ay=vec2(-ax.y,ax.x); float R=.2+.32*b*fract(e*31.+a); vec2 k=vec2(.85,1.25)/R; float u=dot(q,ax)*k.x, v=dot(q,ay)*k.y, x=u*u+v*v; if(x<1.){ float z=sqrt(1.-x); if(z>s.z){ s.xyz=vec3(-(u*k.x*ax+v*k.y*ay)*R/max(z,.45),z); id=fract(a*57.+b*13.)+.001; } } else s.w=max(s.w,1.-(x-1.)/.9); } return s; }
 vec3 stoneCol(float id){ float t=fract(id*13.7); return (t<.5?vec3(.270,.262,.250):t<.72?vec3(.47,.45,.41):t<.965?vec3(.235,.180,.135):vec3(.36,.17,.10))*mix(.7,1.25,fract(id*71.)); }
+TREADS_HERE
 vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
   vec3 sum = vec3(0.); spec = vec3(0.); if (uLampOn < .01) return sum;
   vec2 q = (vec2(P.x,-P.z)-uGridBox.xy)/uGridBox.zw; if (q.x<0.||q.y<0.||q.x>=1.||q.y>=1.) return sum;
@@ -145,6 +147,7 @@ else if (kd==9) { // dark volcanic sand and shingle: tide lines, raked and trodd
   float band = smoothstep(.40,.60,nB.g*.45+nA.b*.55+.34*smoothstep(1.9,1.2,h)*smoothstep(.1,.45,h)-.10*smoothstep(1.5,2.2,h)), id2 = 0., sf = smoothstep(.034,.010,px); vec3 far9 = base*.45+vec3(.285,.272,.250)*.5*mix(.7,1.35,g2.b);
   if (sf>.01) { vec4 s1 = stones(P2*24.+nB.rg*1.5,.07+.91*band,id2); vec3 c = base*(1.-.45*s1.w*band-.2*s1.w); if (id2>0.) { c = stoneCol(id2)*mix(.72,1.08,s1.z)*mix(.85,1.1,g1.g); sGrad = mix(sGrad,s1.xy*.75,sf); } base = mix(mix(base,far9,band*.85),c,sf); } else base = mix(base,far9,band*.85);
   float bf = smoothstep(.09,.03,px); if (bf>.01) { vec4 s2 = stones(P2*6.3+3.,.022+.13*band,id2); base *= 1.-.45*s2.w*bf; if (id2>0.) { base = mix(base,stoneCol(id2)*mix(.65,1.12,s2.z)*mix(.8,1.12,nC.g),bf); sGrad = mix(sGrad,s2.xy*.85+(g1.rg-.5)*.15,bf); } }
+  float tp = smoothstep(.05,.014,px); if (tp>.01) { vec3 tr = treads(vec2(WP.x,-WP.z),uTime,1.+7.*smoothstep(.55,.25,WP.y))*tp; float in9 = clamp(-tr.z,0.,1.); sGrad = sGrad*(1.-.7*in9)+vec2(tr.x,-tr.y)*.024; base *= 1.+tr.z*.30; } // your own steps, washed out sooner by the water
   float ln = smoothstep(.09,.0,abs(h-1.05-.25*nB.b))+.8*smoothstep(.06,.0,abs(h-.72-.2*nC.b)); base = mix(base, vec3(.066,.056,.040), clamp(ln*smoothstep(.42,.6,nC.g*.6+nB.b*.4)*smoothstep(.45,.6,g2.g+.12),0.,1.)*.75); // weed left by the last tide
   base = mix(base*.46, base, dry9); sRough = mix(.5,.95,smoothstep(.1,.6,h));
   vec4 so = shoreAt(vec2(WP.x,-WP.z)); if (so.y>.02) { float k,z; runup(so,uTime,k,z); float pk = .40*uSurfK*z-.09, wK = max(1.,uSurfK), y = WP.y+(nC.r-.5)*.035+(nB.g-.5)*.05, damp = smoothstep(.40*wK,.24*wK,y)*so.y, film = smoothstep(pk+.012,pk-.03,y)*smoothstep(.10,.26,k)*(1.-.75*smoothstep(.35,1.,k))*so.y; // each wave leaves a shining film that drains away
@@ -187,7 +190,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; varying vec3 vWNor; flat varying float vKind; ${surface ? 'attribute float aKind, aTop;' : ''} ${wind ? 'attribute vec2 aLf; varying vec2 vLf;' : ''} varying float vTop; uniform float uTime, uGust;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n vec3 wnn = objectNormal;\n#ifdef USE_INSTANCING\n wnn = mat3(instanceMatrix)*wnn;\n#endif\n vWNor = normalize(mat3(modelMatrix)*wnn);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 wpp = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wpp = instanceMatrix*wpp;\n#endif\n vWPos = (modelMatrix*wpp).xyz; vKind = ${surface ? 'aKind' : '8.'}; vTop = ${surface ? 'aTop' : '99.'};${wind ? ' vLf = aLf; transformed.x += (sin(uTime*1.3+vWPos.x*.4+vWPos.z*.3)*(.02+.04*uGust)+uGust*uGust*.022*(1.+sin(uTime*3.1+vWPos.x*.9)*.6))*transformed.y;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\nuniform sampler2D uLeaf; varying vec2 vLf;\n' : ''}${surface || wind ? FLOOD_GLSL : ''}${PARS}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define LAMPS ${lamps}\n${surface ? SURF : ''}\n${wind ? '#define LEAF\nuniform sampler2D uLeaf; varying vec2 vLf;\n' : ''}${surface || wind ? FLOOD_GLSL : ''}${PARS.replace('TREADS_HERE', surface ? TREAD_GLSL : '')}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${surface ? SURFACE + RAINED : (wind ? 'float sRough = roughness, sBump = 0.; if (vLf.x>-.5) { vec4 lt = texture2D(uLeaf,vLf); if (lt.g<.42) discard; diffuseColor.rgb *= mix(.26,1.12,lt.r)*vec3(.92,1.,.86); } else { vec3 an = abs(normalize(vWNor)); vec4 lt = texture2D(uLeaf,(an.y>.6?vWPos.xz:an.x>an.z?vWPos.zy:vWPos.xy)*.62); diffuseColor.rgb *= mix(.42,mix(.55,1.55,lt.r),lt.g); } { vec4 lf = tri(vWPos,normalize(vWNor),.9), lg = tri(vWPos,normalize(vWNor),.31); diffuseColor.rgb *= mix(.35,1.45,lf.r)*mix(.7,1.2,lg.g)*(1.+1.3*uLampOn*(1.-uNight*uNight)); }' : 'float sRough = roughness, sBump = 0.;')}`)
       .replace('#include <normal_fragment_begin>', wind ? '#include <normal_fragment_begin>\n normal = normalize(vNormal);' : '#include <normal_fragment_begin>')
       .replace('#include <roughnessmap_fragment>', surface ? 'float roughnessFactor = sRough;' : '#include <roughnessmap_fragment>')
