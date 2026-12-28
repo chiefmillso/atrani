@@ -5,7 +5,7 @@ import { rng } from './util.js';
 // A sliver of leaf or rock can end up with no usable normal; one such pixel would blacken a whole patch of the sea's blurred reflection.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(gl_FragColor.rgb, vec3(1.)) < 1e5)) gl_FragColor.rgb = diffuseColor.rgb*.25;\n';
 // Surface kinds carried per vertex in aKind.
-export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21, PAINT: 22 };
+export const K = { PLASTER: 0, STONE: 1, ROOF: 2, TILE: 3, COBBLE: 4, ASPHALT: 5, TERRAIN: 6, MAJOLICA: 7, PLAIN: 8, SAND: 9, STEP: 10, WOOD: 11, BRICK: 12, LANTERN: 13, SCALLOP: 14, VAULT: 15, RUBBLE: 16, BLOCK: 17, SLAB: 18, CLOTH: 19, LIME: 20, CANE: 21, PAINT: 22, WORN: 23, WATER: 24 };
 
 /** A cluster of leaves: brightness in red, coverage in green. */
 function leafTexture() {
@@ -33,7 +33,7 @@ function noiseTexture() {
 export const shared = { uHead: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(0, 0, -1) }, ...surfSize, ...floodState, uWet: { value: 0 }, uGust: { value: .25 },
   uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uLampK: { value: 1 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
-  uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) }, uTread: { value: null },
+  uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) }, uTread: { value: null }, uSpout: { value: new THREE.Vector4() },
 };
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
@@ -51,7 +51,7 @@ export function buildLampField(lamps, tops) {
 
 const PARS = /* glsl */`
 varying vec3 vWPos; flat varying float vKind; varying vec3 vWNor;
-uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uLampCount, uLampK, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
+uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uLampCount, uLampK, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim; uniform vec4 uSpout;
 vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // Curved rock needs fixed planes: turning the plane with each point's own normal squeezes any pattern into contour lines.
@@ -175,6 +175,14 @@ else if (kd==22) { // boat paint: brushed on thick year after year, chipped to t
 else if (kd==21) { // woven cane: flat strands over and under, dark in the gaps
   float px = fwidth(WP.x)+fwidth(WP.y)+fwidth(WP.z), fw = smoothstep(.012,.003,px); vec2 cw = vec2((abs(wn.x)>abs(wn.z)?WP.z:WP.x)*62., (abs(wn.y)>.7?(abs(wn.x)>abs(wn.z)?WP.x:WP.z):WP.y)*62.); vec2 cf = abs(fract(cw)-.5)*2.; float ov = mod(floor(cw.x)+floor(cw.y),2.); float st = ov>.5 ? 1.-pow(cf.x,4.) : 1.-pow(cf.y,4.);
   base *= mix(.72,mix(.30,1.12,st),fw)*mix(.82,1.12,nB.r)*mix(.9,1.1,ov*fw+.5*(1.-fw)); sRough = .6; }
+else if (kd==23) { // old carved stone: pitted, black with lichen where rain lies, streaked where it runs down
+  float px3 = distance(cameraPosition,WP), nr = smoothstep(14.,3.,px3); vec4 nD = tri(WP,wn,3.9), nE = tri(WP.zyx+5.,wn.zyx,11.); float up = smoothstep(.25,.85,wn.y), side = 1.-smoothstep(.3,.7,abs(wn.y)); float wx = smoothstep(.35,.65,abs(wn.x)/(abs(wn.x)+abs(wn.z)+1e-4));
+  vec2 r1 = mix(texture2D(uNoise,vec2(WP.x*.9,WP.y*.045)).rg,texture2D(uNoise,vec2(WP.z*.9,WP.y*.045)).rg,wx), r2 = mix(texture2D(uNoise,vec2(WP.x*3.1,WP.y*.11)).rg,texture2D(uNoise,vec2(WP.z*3.1,WP.y*.11)).rg,wx); float run = r1.r*.6+r2.g*.4; base *= mix(.80,1.12,nB.r)*mix(.86,1.10,nC.g)*mix(1.,mix(.80,1.14,nD.r),nr); base = mix(base, base*vec3(1.08,.96,.84), smoothstep(.45,.75,nB.g)*.45);
+  float grime = smoothstep(.50,.70,nC.r*.45+nD.g*.30+nB.b*.25+up*.10); base = mix(base, vec3(dot(base,vec3(.33)))*vec3(.40,.39,.37), grime*.72); base = mix(base, base*vec3(.52,.51,.50), side*smoothstep(.51,.68,run)*mix(.15,.95,smoothstep(.38,.62,nB.g*.6+nC.b*.4))); base = mix(base, base*vec3(1.16,1.14,1.12), side*smoothstep(.46,.34,run)*.45);
+  base = mix(base, vec3(.56,.55,.48), smoothstep(.66,.74,nC.b*.5+nD.b*.5)*.55*nr); float pit = smoothstep(.36,.24,nD.r*.45+nE.g*.55)*nr; base *= 1.-.38*pit; sBump = (nD.r*.010+nE.g*.0035-pit*.004)*nr+nC.r*.010; sRough = mix(.92,.80,grime); }
+else if (kd==24) { // the fountain's pool: dark, ringed where the water falls in
+  float d1 = distance(WP.xz,uSpout.xy), d2 = distance(WP.xz,uSpout.zw), h1 = sin(d1*62.-uTime*11.)*exp(-d1*3.2)+.5*sin(d1*97.-uTime*17.)*exp(-d1*5.), h2 = sin(d2*62.-uTime*11.+1.)*exp(-d2*3.2)+.5*sin(d2*97.-uTime*17.)*exp(-d2*5.); float w1 = texture2D(uNoise,WP.xz*.9+uTime*.021).r+texture2D(uNoise,WP.zx*1.3-uTime*.017).g;
+  base = mix(base, vec3(.12,.10,.035), smoothstep(.45,.75,nC.r)*.5); float d = min(d1,d2), fo = smoothstep(.10,.02,d+.05*texture2D(uNoise,WP.xz*7.+uTime*.9).r); base = mix(base, vec3(.62,.66,.64), fo*.7); sBump = (h1+h2)*.0022+w1*.006; sRough = mix(.13,.5,fo); }
 else if (kd==13) { base = mix(vec3(.62,.60,.52), vec3(.9,.7,.4), uLampOn); sRough=.18; totalEmissiveRadiance += vec3(1.,.62,.27)*uLampOn*4.5; }
 diffuseColor.rgb = base;`;
 
@@ -197,7 +205,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
       .replace('#include <normal_fragment_maps>', surface ? `#include <normal_fragment_maps>\n { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); float hx = dFdx(sBump), hy = dFdy(sBump); vec3 r1 = cross(dy,normal), r2 = cross(normal,dx); float det = dot(dx,r1); float fade = 1.-smoothstep(25.,120.,length(vViewPosition)); normal = normalize(abs(det)*normal - sign(det)*((fade*hx+dFdx(sBig))*r1+(fade*hy+dFdy(sBig))*r2)); if (kd==9) normal = normalize(normal-(viewMatrix*vec4(sGrad.x,0.,sGrad.y,0.)).xyz); }` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec2 oq = (vec2(vWPos.x,-vWPos.z)-uOccBox.xy)/uOccBox.zw; vec4 oc = texture2D(uOcc, oq); float inb = step(0.,oq.x)*step(0.,oq.y)*step(oq.x,1.)*step(oq.y,1.);
-          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight*uNight)) * mix(mix(vec3(1.12,1.05,.95), vec3(.95,1.02,1.07), uLampOn), vec3(1.), uNight*uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
+          float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight*uNight)) * mix(mix(vec3(1.12,1.05,.95), vec3(.95,1.02,1.07), uLampOn), vec3(1.), uNight*uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ; ${surface ? 'if (kd==24) reflectedLight.indirectSpecular *= vec3(.50,.47,.36);' : ''}
           vec3 wN = inverseTransformDirection(normal, viewMatrix);
           ${surface ? 'if (uFlood>.01 && kd==6)' : wind ? 'if (uFlood>.01 && vWPos.y>24.)' : 'if (false)'} { ${surface || wind ? 'reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.6)*floodLight(vWPos,wN);' : ''} }
           ${surface || wind ? 'if (uWash>.01 && vWPos.x>74. && vWPos.x<132. && vWPos.z>-98. && vWPos.z<20.) reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2)))*1.25,.5)*washLight(vWPos,wN);' : ''}

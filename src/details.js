@@ -87,19 +87,10 @@ function mermaid(vis, both, inst) {
     L(Q, 5.2, .02, 0, 2.15, 1.1, .1, hex('#1a1c1e')); for (let k = -4; k <= 4; k++) L(Q, 5.2 + k * .12, .08, .1, 2.05, .02, .02, hex('#3b3f42')); L(Q, 3.6, .13, 1.3, 1.46, .3, .22, hex('#b0302c')); L(Q, 7.3, .13, 1.4, 1.56, .3, .22, hex('#2f8a8a')); }
 }
 
-/** The stone fountain: worn polygonal basin, two volutes that spout water, and a fluted goblet carrying a plant. */
+/** What stops you at the stone fountain; the stone itself is in fountain.js. */
 function fountain(W, vis, col) {
-  const [x, y] = W.fountain[0], z = 4.62, F = frame(vis, [x, y], [-1, -.04]), ST = hex('#b3a792'), LT = hex('#c9bfae'), DK = hex('#8d8372'), O = [[-2.45, -.85], [-1.55, -1.65], [1.55, -1.65], [2.45, -.85], [2.45, .85], [1.55, 1.65], [-1.55, 1.65], [-2.45, .85]], R = (k, h) => O.map(([a, d]) => F.P(a * k, d * k, z + h));
+  const [x, y] = W.fountain[0], z = 4.62, F = frame(vis, [x, y], [-1, -.04]), ST = hex('#b3a792'), O = [[-2.45, -.85], [-1.55, -1.65], [1.55, -1.65], [2.45, -.85], [2.45, .85], [1.55, 1.65], [-1.55, 1.65], [-2.45, .85]], R = (k, h) => O.map(([a, d]) => F.P(a * k, d * k, z + h));
   const out = R(1, 0).map((p) => p.slice(0, 2)), hull = THREE.ShapeUtils.area(out.map((p) => new THREE.Vector2(...p))) < 0 ? [...out].reverse() : out; col.prism(hull, z, z + 1.02, ST, 0);
-  const band = (k0, h0, k1, h1, c, k = K.PLASTER) => { const a = R(k0, h0), b = R(k1, h1); a.forEach((p, i) => { const j = (i + 1) % 8; vis.quad(p, a[j], b[j], b[i], c, k); }); };
-  band(1.09, 0, 1.09, .06, DK, K.ROOF); band(1.09, .06, 1, .06, DK, K.ROOF); band(1, .06, .985, .8, ST); band(.985, .8, 1.045, .84, LT, K.ROOF); band(1.045, .84, 1.045, 1.0, LT, K.ROOF); band(1.045, 1.0, .83, 1.02, LT, K.ROOF); band(.83, 1.02, .83, .5, DK); { const w = R(.835, .74); for (let i = 1; i < 7; i++) vis.tri(w[0], w[i], w[i + 1], hex('#27352f'), K.PLAIN); }
-  for (const p of R(1.045, 0)) vis.box(p[0], p[1], z + .8, z + 1.035, .16, .16, .5, LT, K.ROOF);
-  vis.lathe(x, y, [[1.05, z + .5], [1.05, z + 1.0], [1.18, z + 1.06], [1.18, z + 1.16], [.9, z + 1.22], [.88, z + 1.38], [.94, z + 1.44], [.7, z + 1.54], [.66, z + 1.68]], 8, ST, K.ROOF);
-  vis.lathe(x, y, [[.62, z + 1.66], [.62, z + 1.76], [.4, z + 1.82], [.36, z + 1.88], [.43, z + 2.02], [.41, z + 2.16], [.28, z + 2.36], [.25, z + 2.5], [.33, z + 2.56], [.32, z + 2.62]], 18, LT, K.ROOF);
-  { const N = 40, pr = [[.3, 2.6], [.5, 2.72], [.63, 2.9], [.68, 3.08]], at = (i, j) => { const t = i / N * 6.2832, r = pr[j][0] * (1 + (i % 2 ? .05 : -.03) * (j ? 1 : .3)); return [x + Math.cos(t) * r, y + Math.sin(t) * r, z + pr[j][1]]; }; for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) vis.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), LT, K.ROOF); vis.lathe(x, y, [[.7, z + 3.07], [.75, z + 3.1], [.75, z + 3.18], [.6, z + 3.2], [.56, z + 3.1], [0, z + 3.1]], 20, LT, K.ROOF); (W.pots ||= []).push([x, y, .3, z + 3.1]); }
-  for (const s of [-1, 1]) { const V = [[.55, .7], [.55, 1.62], [.62, 1.82], [.8, 1.9], [.97, 1.82], [1.03, 1.66], [1.1, 1.5], [1.28, 1.5], [1.5, 1.66], [1.74, 1.72], [1.95, 1.64], [2.06, 1.44], [2.04, 1.22], [1.94, 1.06], [1.9, .7]].map(([a, h]) => [a * s, z + h]), D = .27; F.shape(V, D, ST, K.ROOF); F.shape(V, -D, ST, K.ROOF); V.forEach((p, i) => { const q = V[(i + 1) % V.length]; vis.quad(F.P(p[0], -D, p[1]), F.P(q[0], -D, q[1]), F.P(q[0], D, q[1]), F.P(p[0], D, p[1]), LT, K.ROOF); });
-    for (const d of [D, -D]) for (const [a, h, r] of [[1.73, 1.38, .3], [.8, 1.68, .19]]) { const o = d + Math.sign(d) * .035; F.ring(a * s, z + h, r * .72, r, o, LT, K.ROOF, 1, 0, 6.2832, 18, Math.sign(d) * .04); F.ring(a * s, z + h, r * .28, r * .48, o, LT, K.ROOF, 1, 0, 6.2832, 12, Math.sign(d) * .04); }
-    for (let i = 0; i < 6; i++) { const f = i / 6, q = (t) => [(1.73 + .16 * t) * s, .33 + .28 * t, z + 1.34 - .6 * t * t], p = q(f), r = q(f + 1 / 6); vis.quad(F.P(p[0] - .012, p[1], p[2]), F.P(p[0] + .012, p[1], p[2]), F.P(r[0] + .012, r[1], r[2]), F.P(r[0] - .012, r[1], r[2]), hex('#dfe8ea'), K.PLAIN); } }
 }
 
 /** East end of the square behind the fountain, below the bell tower: the barber's green door and the Il Veliero restaurant. */
