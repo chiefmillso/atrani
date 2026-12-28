@@ -3,7 +3,8 @@ import * as THREE from 'three';
 export const FLOODS = 16;
 const HUES = ['#ffa24a', '#ff6a78', '#6f8dff', '#ffb45a', '#b57aff', '#ffa24a', '#4fb8d8'], WARM = new THREE.Color('#ffa552');
 /** Warm projectors on the Collegiata, lit every night whatever the intensity: where each stands and what it is turned on (x east, y north, height), and its strength. */
-const WASH = [[[66, 11, 24], [80, 10, 32], .42], [[66, 2, 23], [80, 2, 33], .42], [[69, -12, 21], [79, -4, 34], .3], [[92, 27, 28], [103.5, 14, 47], .3], [[84.5, -8, 38], [90, -3.2, 44], .12]];
+const WASH = [[[66, 11, 24], [80, 10, 32], .42], [[66, 2, 23], [80, 2, 33], .42], [[69, -12, 21], [79, -4, 34], .3], [[92, 27, 28], [103.5, 14, 47], .3], [[84.5, -8, 38], [90, -3.2, 44], .12],
+  [[152, 92, 4], [121, 66, 12], -.42], [[146, 52, 6], [123, 42, 11], -.24]]; // below nought: the amber light on the cliff under the road
 const at3 = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 export const floodState = { uWash: { value: 0 }, uWaP: { value: WASH.map(([p, , k]) => new THREE.Vector4(...at3(p), k)) }, uWaD: { value: WASH.map(([p, q]) => at3(q).sub(at3(p)).normalize()) }, uFlood: { value: 0 }, uFlP: { value: Array.from({ length: FLOODS }, () => new THREE.Vector4(0, -999, 0, 1)) }, uFlD: { value: Array.from({ length: FLOODS }, () => new THREE.Vector3(0, 1, 0)) }, uFlC: { value: Array.from({ length: FLOODS }, () => WARM.clone()) } };
 export function placeFloods(geo, T) {
@@ -21,4 +22,4 @@ export const FLOOD_GLSL = /* glsl */`
 uniform float uFlood; uniform vec4 uFlP[${FLOODS}]; uniform vec3 uFlD[${FLOODS}], uFlC[${FLOODS}];
 vec3 floodLight(vec3 P, vec3 N){ vec3 s = vec3(0.); for (int i=0;i<${FLOODS};i++){ vec3 L = uFlP[i].xyz-P; float d2 = dot(L,L); if (d2>16900.) continue; L *= inversesqrt(d2); float c = smoothstep(.12,.92,dot(-L,uFlD[i])); s += uFlC[i]*c*max(0.,dot(N,L)*.7+.3)/(1.+d2/1500.)*pow(1.-d2/16900.,2.); } return s*uFlood; }
 uniform float uWash; uniform vec4 uWaP[${WASH.length}]; uniform vec3 uWaD[${WASH.length}];
-vec3 washLight(vec3 P, vec3 N){ float s = 0.; for (int i=0;i<${WASH.length};i++){ vec3 L = uWaP[i].xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2); s += uWaP[i].w*smoothstep(.74,.97,dot(-L,uWaD[i]))*max(0.,dot(N,L)*.8+.2)/(1.+d2/500.)*step(-.1,dot(N,L)); } return vec3(1.,.47,.10)*s*uWash*smoothstep(20.,28.,P.y); }`;
+vec3 washLight(vec3 P, vec3 N){ float s = 0.; for (int i=0;i<${WASH.length};i++){ vec3 L = uWaP[i].xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2); s += abs(uWaP[i].w)*(uWaP[i].w<0. ? 1.6*smoothstep(25.,17.,P.y) : smoothstep(20.,28.,P.y))*smoothstep(.74,.97,dot(-L,uWaD[i]))*max(0.,dot(N,L)*.8+.2)/(1.+d2/500.)*step(-.1,dot(N,L)); } return vec3(1.,.47,.10)*s*uWash; }`;

@@ -30,14 +30,14 @@ function noiseTexture() {
 }
 
 export const shared = { uHead: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(0, 0, -1) }, ...surfSize, ...floodState, uWet: { value: 0 }, uGust: { value: .25 },
-  uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uAwake: { value: 1 },
+  uNoise: { value: noiseTexture() }, uLeaf: { value: leafTexture() }, uLampTex: { value: null }, uLampGrid: { value: null }, uLampCount: { value: 1 }, uLampOn: { value: 0 }, uLampK: { value: 1 }, uAwake: { value: 1 },
   uGridBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uGridDim: { value: new THREE.Vector2(50, 56) },
   uOcc: { value: null }, uGnd: { value: null }, uGndBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uOccBox: { value: new THREE.Vector4(-200, -250, 400, 450) }, uNight: { value: 0 }, uTime: { value: 0 }, uBounce: { value: null }, uShore: { value: null }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunGlow: { value: new THREE.Color(0, 0, 0) },
 };
 /** Street lamps: each 8 m cell of a map-space grid stores its 8 most relevant lamps, so any fragment evaluates at most 8. */
 export function buildLampField(lamps, tops) {
   const n = lamps.length, d = new Float32Array(n * 2 * 4);
-  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [15, 34, 9, 19, 9, 3.2, 4.6][l[5]] * (.72 + .56 * Math.abs(Math.sin(i * 12.9898))), 0], (n + i) * 4); });
+  lamps.forEach((l, i) => { d.set([l[0], l[2], -l[1], l[5]], i * 4); d.set([l[3], -l[4], [15, 34, 9, 19, 9, 3.2, 4.6, 25, 5][l[5]] * (.72 + .56 * Math.abs(Math.sin(i * 12.9898))), 0], (n + i) * 4); });
   const t = new THREE.DataTexture(d, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; shared.uLampTex.value = t; shared.uLampCount.value = n;
   const [x0, y0, w, h] = shared.uGridBox.value.toArray(), nx = shared.uGridDim.value.x, ny = shared.uGridDim.value.y, g = new Float32Array(nx * 2 * ny * 4).fill(-1);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -50,7 +50,7 @@ export function buildLampField(lamps, tops) {
 
 const PARS = /* glsl */`
 varying vec3 vWPos; flat varying float vKind; varying vec3 vWNor;
-uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uLampCount, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
+uniform sampler2D uNoise, uLampTex, uLampGrid, uOcc, uGnd, uBounce; uniform vec3 uSunDir, uSunGlow; uniform vec4 uGndBox, uHead; uniform vec3 uHeadD; varying float vTop; uniform float uLampCount, uLampK, uLampOn, uNight, uTime, uWet; uniform vec4 uGridBox, uOccBox; uniform vec2 uGridDim;
 vec4 tri(vec3 p, vec3 n, float s){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x+w.y+w.z; return texture2D(uNoise,p.zy*s)*w.x + texture2D(uNoise,p.xz*s)*w.y + texture2D(uNoise,p.xy*s)*w.z; }
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 // Curved rock needs fixed planes: turning the plane with each point's own normal squeezes any pattern into contour lines.
@@ -66,14 +66,14 @@ vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 spec){
     vec4 ids = texelFetch(uLampGrid, ivec2(c.x*2+k/4,c.y),0); int m = k - (k/4)*4; float id = m==0?ids.x:m==1?ids.y:m==2?ids.z:ids.w; if (id<0.) break;
     vec4 a = texelFetch(uLampTex, ivec2(int(id),0),0), b = texelFetch(uLampTex, ivec2(int(id),1),0);
     vec3 L = a.xyz-P; float d2 = dot(L,L); L *= inversesqrt(d2);
-    float front = (a.w > .5 && a.w < 3.5) || a.w > 4.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
+    float front = (a.w > .5 && a.w < 3.5) || a.w > 4.5 && a.w < 6.5 ? 1. : smoothstep(-1.,.35, dot(P.xz-a.xz, b.xy)+.25);
     float down = a.w > 4.5 ? 1. : mix(.12,1.,smoothstep(-.3,.55,L.y));
     float at = b.z*front*down/(d2+3.2)*pow(max(0.,1.-d2/520.),2.);
-    vec3 col = a.w>.5&&a.w<1.5 ? vec3(1.,.50,.13) : vec3(1.,.46,.10);
+    vec3 col = a.w>7.5 ? vec3(.62,.92,.74) : a.w>.5&&a.w<1.5 ? vec3(1.,.50,.13) : vec3(1.,.46,.10);
     float nl = max(0.,dot(N,L)*.85+.15);
     sum += col*at*nl*1.3; vec3 Hh = normalize(L+V); spec += col*at*nl*pow(max(0.,dot(N,Hh)),mix(120.,8.,rough))*mix(1.5,.05,rough);
   }
-  return sum*uLampOn;
+  spec *= uLampK; return sum*uLampOn*uLampK;
 }`;
 
 const SURFACE = /* glsl */`
@@ -179,7 +179,7 @@ export function makeMaterial(opts = {}, { lamps = 8, surface = true, wind = fals
           float occ = 1.-inb*oc.g*.68*smoothstep(-1.,9.,oc.r-vWPos.y); vec3 warm = mix(vec3(1.), vec3(1.08,1.0,.90), inb*(1.-uNight)*smoothstep(.05,.4,oc.g)); { vec3 al = max(diffuseColor.rgb, vec3(.01)), ir = reflectedLight.indirectDiffuse/al; reflectedLight.indirectDiffuse = al*mix(ir, vec3(dot(ir, vec3(.33))), .8*(1.-uNight*uNight)) * mix(mix(vec3(1.12,1.05,.95), vec3(.95,1.02,1.07), uLampOn), vec3(1.), uNight*uNight); } float tunl = 1.-inb*oc.b*smoothstep(oc.a+.4,oc.a-.2,vWPos.y); occ *= tunl; reflectedLight.indirectDiffuse *= occ*warm; reflectedLight.indirectSpecular *= occ;
           vec3 wN = inverseTransformDirection(normal, viewMatrix);
           ${surface ? 'if (uFlood>.01 && kd==6)' : wind ? 'if (uFlood>.01 && vWPos.y>24.)' : 'if (false)'} { ${surface || wind ? 'reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.6)*floodLight(vWPos,wN);' : ''} }
-          ${surface ? 'if (uWash>.01 && vWPos.x>74. && vWPos.x<112. && vWPos.z>-32. && vWPos.z<20.) reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2)))*1.25,.5)*washLight(vWPos,wN);' : ''}
+          ${surface || wind ? 'if (uWash>.01 && vWPos.x>74. && vWPos.x<132. && vWPos.z>-98. && vWPos.z<20.) reflectedLight.directDiffuse += mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.4,.4,.2)))*1.25,.5)*washLight(vWPos,wN);' : ''}
           if (uHead.w>.01) { vec3 L = uHead.xyz-vWPos; float d2 = dot(L,L); if (d2<2500.) { L *= inversesqrt(d2); float c = dot(-L,uHeadD); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(1.,.83,.58)*(smoothstep(.80,.985,c)+.25*smoothstep(.45,.9,c))*(max(0.,dot(wN,L))*.8+.2)*uHead.w*1.5/(1.+d2*.035)*pow(1.-d2/2500.,2.); } } // the lamp of the Vespa being ridden
           { vec2 od = vec2(wN.x,-wN.z)/uOccBox.zw; vec3 bn = textureLod(uBounce, oq+od*2.6, 2.4).rgb*.6+textureLod(uBounce, oq+od*8., 4.).rgb*.4; vec2 gq = (vec2(vWPos.x,-vWPos.z)-uGndBox.xy)/uGndBox.zw; float up = max(0.,vWPos.y-texture2D(uGnd,gq).r);
             reflectedLight.indirectDiffuse += diffuseColor.rgb*min(bn,vec3(2.))*(.53-.45*wN.y)*mix(.28,1.,exp(-up*.07))*inb*tunl*.95; }
