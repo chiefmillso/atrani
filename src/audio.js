@@ -4,14 +4,26 @@ const STROKE = 3.8, HUSH = 150; // seconds between strokes of the bell, and the 
 const YARD = [-47, 66, 15.6]; // the square in front of the school
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const DOGS = [[-70, 95, 38, 235, 1], [-95, 185, 55, 390, .8], [95, 95, 48, 300, .9], [-20, 60, 16, 610, .55], [-75, -60, 24, 440, .7]]; // yards about the town: x, y, height, pitch of the bark, loudness
+/** Water falling into a pool: each bubble it drags under rings for a moment, rising as it closes, over a thin wash. The end runs on into the beginning. */
+function trickle(R, secs = 7) {
+  const n = R * secs, d = new Float32Array(n), TAU = 6.28319; let lp = 0, hp = 0; const wash = (i) => .8 + .2 * Math.sin(i / n * TAU * 3) * Math.sin(i / n * TAU * 5 + 1);
+  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; lp += .30 * (w - lp); hp += .06 * (lp - hp); d[i] = (lp - hp) * .035 * wash(i); }
+  for (let k = 0; k < secs * 62; k++) { const u = Math.random(), f = 420 * Math.pow(7.5, u), q = 26 + f * .034, a = (.05 + .30 * Math.random() ** 3) * (1.15 - .75 * u), rise = 2 + Math.random() * 9, o = Math.floor(Math.random() * n), m = Math.min(n, Math.floor(R * 5 / q)); for (let i = 0; i < m; i++) { const t = i / R; d[(o + i) % n] += a * Math.sin(TAU * f * t * (1 + rise * t * .5)) * Math.exp(-q * t) * Math.min(1, t * 900); } }
+  return d;
+}
 export class Ambience {
   start() {
     if (this.ctx) return this.ctx.resume(); const c = (this.ctx = new AudioContext()), out = (this.out = c.createGain()); out.gain.value = .7; out.connect(c.destination);
     const buf = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = .97 * b + .03 * (Math.random() * 2 - 1); d[i] = b * 6; } this.noise = buf;
     const noise = (type, f, q = .5) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random() * 4); return g; };
-    this.wave = noise('lowpass', 620); this.hiss = noise('bandpass', 2400, .4); this.wind = noise('lowpass', 210); this.gale = noise('bandpass', 520, 1.6); this.rain = noise('highpass', 1500, .3); this.patter = noise('bandpass', 5200, .7); this.boom = (() => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 110; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(out); s.start(); return { f, g }; })(); this.voices();
+    this.wave = noise('lowpass', 620); this.hiss = noise('bandpass', 2400, .4); this.wind = noise('lowpass', 210); this.gale = noise('bandpass', 520, 1.6); this.rain = noise('highpass', 1500, .3); this.patter = noise('bandpass', 5200, .7); this.boom = (() => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 110; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(out); s.start(); return { f, g }; })(); this.voices(); this.pour();
     this.eng = c.createGain(); this.eng.gain.value = 0; const lp = c.createBiquadFilter(); lp.frequency.value = 260; this.osc = [1, 1.51, .5].map((m) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38 * m; o.connect(lp); o.start(); return [o, m]; }); lp.connect(this.eng).connect(out);
     this.cr = c.createGain(); this.cr.gain.value = 0; this.cr.connect(out); for (const [f, r] of [[4150, 17], [4480, 13.4]]) { const o = c.createOscillator(), a = c.createGain(), l = c.createOscillator(), la = c.createGain(); o.frequency.value = f; l.type = 'square'; l.frequency.value = r; a.gain.value = .5; la.gain.value = .5; l.connect(la).connect(a.gain); o.connect(a).connect(this.cr); o.start(); l.start(); }
+  }
+  /** The fountain in the square, heard from each of its two spouts and lost within a few steps. at: [[x, height, z], ...] as three.js has them. */
+  pour() {
+    if (!this.spouts || !this.ctx) return; const c = this.ctx, d = trickle(c.sampleRate), b = c.createBuffer(1, d.length, c.sampleRate); b.copyToChannel(d, 0); this.jets = c.createGain(); this.jets.gain.value = 1.7; this.jets.connect(this.out);
+    this.spouts.forEach(([x, y, z], i) => { const s = c.createBufferSource(), p = c.createPanner(); s.buffer = b; s.loop = true; s.playbackRate.value = i ? .93 : 1.04; p.panningModel = 'equalpower'; p.distanceModel = 'exponential'; p.refDistance = 1.6; p.rolloffFactor = 1.45; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; s.connect(p).connect(this.jets); s.start(0, i * 3.1); });
   }
   /** The files are fetched only once sound is on; until they arrive the square is simply quiet. */
   voices() {
