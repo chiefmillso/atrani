@@ -10,8 +10,8 @@ import { plant, setting, buildPiazza } from './piazza.js';
 const IRON = hex('#1f2425'), WOOD = hex('#8a6238'), GREY = hex('#9b9486');
 export function buildProps(W, T, vis, col) {
   for (const [x, y, z, dx, dy, k] of W.lamps) {
-    if (k === 1 || k === 3) { const g = z - 4.1 + (k === 3 ? .5 : 0); lampPost(vis, x, y, g, z, Math.atan2(dy, dx)); col.box(x, y, g, z, .3, .3, 0, IRON, 0); }
-    else if (k === 0) { const wx = x - dx * .75, wy = y - dy * .75; scroll(vis, wx, wy, z - .42, dx, dy, .75); vis.box(wx + dx * .02, wy + dy * .02, z - .85, z - .2, .04, .12, Math.atan2(dy, dx), IRON, K.PLAIN); lantern(vis, x, y, z - .32, 1); }
+    if (k === 1 || k === 3) { const g = z - (k === 3 ? 3.6 : 4.1); col.box(x, y, g, z, .3, .3, 0, IRON, 0); } // drawn as repeated units, see lanterns.js
+    else if (k === 0) continue;
     else if (k === 4) { vis.box(x - dx * .1, y - dy * .1, z - .3, z + .3, .2, .34, Math.atan2(dy, dx), hex('#fff'), K.LANTERN); vis.box(x - dx * .1, y - dy * .1, z + .3, z + .38, .3, .44, Math.atan2(dy, dx), IRON, K.PLAIN); }
     else if (k === 7) { vis.box(x + dx * .06, y + dy * .06, z - .16, z + .16, .16, .42, Math.atan2(dy, dx), hex('#fff'), K.LANTERN); vis.box(x - dx * .06, y - dy * .06, z - .2, z + .2, .12, .5, Math.atan2(dy, dx), IRON, K.PLAIN); }
     else if (k === 8) { vis.box(x, y, z - .14, z + .14, .14, .22, Math.atan2(dy, dx), hex('#dff5e6'), K.LANTERN); }
@@ -82,24 +82,6 @@ export function buildProps(W, T, vis, col) {
   const hull = (x, y, a, l, c, c2, h0) => { const h = h0 ?? T.height(x, y), C = Math.cos(a), S = Math.sin(a), w = l * .19, N = 7, P = (t, s, z) => { const f = Math.pow(1 - Math.pow(Math.abs(t * 1.02 - .06), 2.6), .8) || 0; return [x + t * l / 2 * C - s * w * f * S, y + t * l / 2 * S + s * w * f * C, h + z + (z > .3 ? .16 * t * t : 0)]; }; for (let i = 0; i < N; i++) { const t0 = -1 + 2 * i / N, t1 = -1 + 2 * (i + 1) / N; for (const s of [-1, 1]) { vis.quad(P(t0, s * .35, .02), P(t1, s * .35, .02), P(t1, s, .5), P(t0, s, .5), c, K.PLAIN); vis.quad(P(t0, s, .5), P(t1, s, .5), P(t1, s, .62), P(t0, s, .62), c2, K.PLAIN); } vis.quad(P(t0, -.8, .3), P(t1, -.8, .3), P(t1, .8, .3), P(t0, .8, .3), hex('#a08458'), K.WOOD); } };
   hull(9.72, -5.0, -1.32, 4.1, hex('#e9e6dd'), hex('#a5402c'), 4.5); hull(10.75, -9.4, -1.32, 3.4, hex('#dfe3e4'), hex('#2f5f86'), 4.0); for (const [x, y, h] of [[9.45, -3.8, 4.35], [9.98, -6.1, 4.1], [10.5, -8.5, 3.85], [10.95, -10.3, 3.7]]) vis.box(x, y, h - .4, h + .22, 1.1, .1, .24, hex('#b98f58'), K.WOOD); // boats laid up in the painted passage
   for (const [x, y, a] of [[-14, -65, .9], [-10.5, -66.5, 1], [-6.5, -64.5, .75], [-18, -70, 1.2], [-21, -66, 1.05], [-12, -77, .8], [48, -28, 2.2], [51.5, -26.5, 2.35], [55, -25.5, 2.1], [44, -29.5, 2.3], [57, -29, 2.5], [12, -45.5, 1.9]]) if (sand(x, y)) hull(x, y, a, 4 + rb() * 1.6, hex(['#e9e6dd', '#e9e6dd', '#3f7ba0', '#d9d4c6'][Math.floor(rb() * 4)]), hex(['#2f5f86', '#b04a34', '#3d7a5c', '#d8a83c'][Math.floor(rb() * 4)]));
-}
-/** Four-sided tapered glass lantern in a black iron frame, with a vented cap and finial. z is its foot. */
-function lantern(g, x, y, z, s) {
-  const q = (r, h, i) => [x + Math.cos(i * 1.5708 + .785) * r * s, y + Math.sin(i * 1.5708 + .785) * r * s, z + h * s];
-  for (let i = 0; i < 4; i++) { g.quad(q(.12, .06, i), q(.12, .06, i + 1), q(.235, .5, i + 1), q(.235, .5, i), hex('#fff'), K.LANTERN); g.quad(q(.29, .5, i), q(.29, .5, i + 1), q(.13, .68, i + 1), q(.13, .68, i), IRON, K.PLAIN); g.quad(q(.29, .5, i + 1), q(.29, .5, i), q(.2, .5, i), q(.2, .5, i + 1), IRON, K.PLAIN);
-    const a = q(.13, .05, i), b = q(.25, .51, i), c = Math.cos(i * 1.5708 + .785 + 1.5708) * .014 * s, d = Math.sin(i * 1.5708 + .785 + 1.5708) * .014 * s; g.quad([a[0] - c, a[1] - d, a[2]], [a[0] + c, a[1] + d, a[2]], [b[0] + c, b[1] + d, b[2]], [b[0] - c, b[1] - d, b[2]], IRON, K.PLAIN); }
-  g.lathe(x, y, [[.02 * s, z - .06 * s], [.13 * s, z + .02 * s], [.13 * s, z + .07 * s]], 6, IRON, K.PLAIN); g.lathe(x, y, [[.13 * s, z + .68 * s], [.13 * s, z + .75 * s], [.06 * s, z + .8 * s], [.03 * s, z + .84 * s], [.035 * s, z + .88 * s], [0, z + .93 * s]], 6, IRON, K.PLAIN);
-}
-/** S-scroll bracket reaching `l` metres out from (x, y) and rising to carry a lantern. */
-function scroll(g, x, y, z, dx, dy, l) {
-  const P = []; for (let i = 0; i <= 12; i++) { const t = i / 12; P.push([t * l, -.26 * Math.sin(t * 3.1416) * (1 - t * .3) + t * t * .08]); } const C = []; for (let i = 0; i <= 9; i++) { const a = i * .62, r = .13 * (1 - i / 13); C.push([l * .36 + Math.cos(a) * r, .0 + Math.sin(a) * r]); }
-  for (const L of [P, C]) for (let i = 0; i < L.length - 1; i++) { const [a, b] = [L[i], L[i + 1]], w = .02, A = (p, s, h) => [x + dx * p[0] - dy * w * s, y + dy * p[0] + dx * w * s, z + p[1] + h]; g.quad(A(a, -1, 0), A(b, -1, 0), A(b, -1, .035), A(a, -1, .035), IRON, K.PLAIN); g.quad(A(b, 1, 0), A(a, 1, 0), A(a, 1, .035), A(b, 1, .035), IRON, K.PLAIN); g.quad(A(a, -1, .035), A(b, -1, .035), A(b, 1, .035), A(a, 1, .035), IRON, K.PLAIN); g.quad(A(b, -1, 0), A(a, -1, 0), A(a, 1, 0), A(b, 1, 0), IRON, K.PLAIN); }
-}
-export const CLUSTER = [[0, .38], [.62, -.12, 0], [.62, -.12, 2.0944], [.62, -.12, 4.1888]];
-/** Cast-iron candelabrum: fluted base, slender shaft, three scrolled arms and a raised centre lantern. */
-function lampPost(g, x, y, z0, z, a0) {
-  const top = z - .35; g.lathe(x, y, [[.24, z0], [.24, z0 + .12], [.17, z0 + .2], [.15, z0 + .62], [.19, z0 + .7], [.1, z0 + .8], [.085, z0 + 1.6], [.11, z0 + 1.65], [.075, z0 + 1.72], [.055, top], [.1, top + .05], [.05, top + .14], [.035, z + .3]], 8, IRON, K.PLAIN);
-  for (let i = 1; i < 4; i++) { const a = a0 + CLUSTER[i][2], c = Math.cos(a), s = Math.sin(a); scroll(g, x, y, z - .24, c, s, .62); lantern(g, x + c * .62, y + s * .62, z - .14, 1); } lantern(g, x, y, z + .36, 1.05);
 }
 export function vegetation(W, T, mat) {
   const blob = (d, sx, sy, sz, y, c, sd) => { const g = new THREE.IcosahedronGeometry(1, d), p = g.attributes.position, col = [], C = new THREE.Color(c); for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), n = 1 + .28 * Math.sin(v.x * 5 + sd) * Math.cos(v.z * 4.3 + sd) + .2 * Math.sin(v.y * 7 + v.x * 6 + sd); p.setXYZ(i, v.x * n * sx, v.y * n * sy + y, v.z * n * sz); const s = (.55 + .45 * (v.y * .5 + .5)) * (.85 + .3 * Math.abs(Math.sin(v.x * 9 + v.z * 8 + sd))); col.push(C.r * s, C.g * s, C.b * s); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.deleteAttribute('uv'); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) { const v = new THREE.Vector3(p.getX(i) / sx, (p.getY(i) - y) / sy + .25, p.getZ(i) / sz).normalize(); nm.setXYZ(i, v.x, v.y, v.z); } return g; };

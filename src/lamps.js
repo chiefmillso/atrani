@@ -9,7 +9,7 @@ const none = (l) => l[5] === 1 && l[2] < 27 && (l[0] > 111 && l[0] < 127 && l[1]
 export function thinLamps(W) {
   W.lamps = W.lamps.filter((l) => !none(l));
   const rank = (l) => (MARKS.some(([x, y, r]) => Math.hypot(l[0] - x, l[1] - y) < r) ? 0 : l[5] === 1 ? 1 : 2), kept = []; let arch = 0; const loose = W.lamps.filter((l) => [0, 1, 3].includes(l[5])), fixed = W.lamps.filter((l) => ![0, 1, 3].includes(l[5]) && !(l[5] === 4 && arch++ % 2)); // every other arch is lit
-  for (const l of loose.sort((a, b) => rank(a) - rank(b))) { const g = rank(l) ? gap(l) : 7; if (kept.every((o) => Math.hypot(l[0] - o[0], l[1] - o[1], (l[2] - o[2]) * 1.6) > g)) kept.push(l); }
+  for (const l of loose.sort((a, b) => rank(a) - rank(b))) { const g = rank(l) ? gap(l) : Math.abs(l[0] - 106.1) < .3 ? 5 : 7; /* a pair flanks the steps to the church */ if (kept.every((o) => Math.hypot(l[0] - o[0], l[1] - o[1], (l[2] - o[2]) * 1.6) > g)) kept.push(l); }
   const R = W.special.collegiata.ring, wall = CHURCH.map(([x, y, z]) => { let m = 1e9, at; R.forEach((a, i) => { const b = R[(i + 1) % R.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (l * l))), px = a[0] + dx * t, py = a[1] + dy * t, d = Math.hypot(x - px, y - py); if (d < m) { m = d; at = [px + dy / l * .3, py - dx / l * .3, z + 3.5, dy / l, -dx / l, 4]; } }); return at; });
   W.lamps = [...kept, ...fixed, ...wall.map((l, i) => (i > 3 ? [...l.slice(0, 5), 7] : l)), ...EAST];
 }
