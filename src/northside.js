@@ -1,10 +1,9 @@
 /** North side of the square, measured from a photograph taken off the coast road: one tall corner house beside the church steps, the ochre house in the recess, and the colours of the fronts around them. */
-import * as THREE from 'three';
 import { hex } from './util.js';
 import { K } from './materials.js';
 import { frame } from './details.js';
-import { casement, balcony, door } from './town.js';
-import { plant } from './piazza.js';
+import { casement, balcony } from './town.js';
+import { plant, page } from './piazza.js';
 const PL = K.PLASTER, Z = 4.62, EAVE = 20.9, TOP = 22.1, CREAM = hex('#ebe0ca'), WASH = hex('#f0ebe1'), WARM = hex('#e2bd82'), OCHRE = hex('#dfb482'), ATTIC = hex('#d98f35'), TRIM = hex('#f1e8d6'), OLD = hex('#a3947c'), WI = hex('#eeebe2'), DARK = hex('#17150f'), IRON = hex('#24282a'), GREEN = hex('#1f6a4c');
 // the front from the corner by the steps to the recess, then the side that faces the steps
 const P0 = [1.16, 14.23], P1 = [5.3, 14.95], P2 = [10.9, 17.45], P3 = [17.2, 19.16], W0 = [-.46, 24.26], E1 = [16.7, 23.83], DEEP = 1;
@@ -15,12 +14,11 @@ export const northFront = (x, y) => (x > -1.5 && x < 18.5 && y > 13 && y < 24.4 
 
 /** Shapes and colours set before the houses are built. */
 export function shapeNorth(W) {
-  const pick = (x, y) => W.buildings.find((b) => Math.hypot(b.r[0][0][0] - x, b.r[0][0][1] - y) < .3), corner = pick(1.82, 24.57), east = pick(9.66, 24.19), recess = pick(21.85, 21.53), west = pick(-20.01, 22.41), lower = pick(-18.33, 6.2), wing = W.buildings.find((b) => Math.hypot(b.r[0][0][0] - 37.1, b.r[0][0][1] - 8.9) < .3);
+  const pick = (x, y) => W.buildings.find((b) => Math.hypot(b.r[0][0][0] - x, b.r[0][0][1] - y) < .3), corner = pick(1.82, 24.57), east = pick(9.66, 24.19), recess = pick(21.85, 21.53), lower = pick(-18.33, 6.2), wing = W.buildings.find((b) => Math.hypot(b.r[0][0][0] - 37.1, b.r[0][0][1] - 8.9) < .3);
   // the front wall itself is modelled below, a metre in front of the block behind it
   if (corner) { const r = corner.r[0], i = r.findIndex((p) => Math.hypot(p[0] - 1.16, p[1] - 14.23) < .1), j = r.findIndex((p) => Math.hypot(p[0] - 9.38, p[1] - 17.77) < .1); r.splice(i, j - i + 1, [1.0, 15.22], [5.0, 15.92], [9.33, 17.84]); corner.top = TOP; corner.tint = '#e6dac2'; }
   if (east) { const r = east.r[0], i = r.findIndex((p) => Math.hypot(p[0] - 10.95, p[1] - 18.12) < .1), j = r.findIndex((p) => Math.hypot(p[0] - 17.17, p[1] - 19.16) < .1); r.splice(i, j - i + 1, [10.86, 18.5], [17.08, 20.16]); east.top = TOP; east.tint = '#ebe3d2'; }
   if (recess) { recess.top = 20.6; recess.tint = '#dcb27c'; }
-  if (west) { west.old = 1; west.tint = '#e3a48f'; }
   if (lower) lower.tint = '#e0a65f';
   if (wing) wing.tint = '#efe4d0';
 }
@@ -50,7 +48,7 @@ export function buildNorth(W, vis, col) {
   // ---- the corner bay: green door, small casement, shuttered window, and the arched loggia at the top ----
   pierced(both, A, -A.h, A.h, Z - .1, 8.3, [[.55, .62, Z, 7.35]], WASH); pierced(both, A, -A.h, A.h, 8.3, 11.4, [], WASH); pierced(both, A, -A.h, A.h, 11.4, 15.3, [], hex('#e8cfa2')); pierced(both, A, -A.h, A.h, 15.3, EAVE, [[.12, 1.12, 15.42, 17.55, 1.12]], CREAM, .95);
   { const d = -.3; both((g) => g.quad(A.P(-.07, d, Z), A.P(1.17, d, Z), A.P(1.17, d, 7.35), A.P(-.07, d, 7.35), GREEN, K.WOOD)); for (const s of [-1, 1]) for (const [h0, h1] of [[.12, .85], [.98, 1.75]]) A.box(.55 + s * .3, d + .03, Z + h0, Z + h1, .44, .04, hex('#195a40'), K.WOOD); A.box(.55, d + .04, Z + 1.95, Z + 2.03, 1.24, .06, TRIM, PL); for (let i = -3; i <= 3; i++) A.box(.55 + i * .16, d + .03, Z + 2.05, 7.3, .03, .03, IRON); A.box(.55, .1, 7.42, 7.52, 1.6, .5, OLD, PL); }
-  { const a = -.75; A.box(a, .05, Z + .9, Z + 2.0, .62, .06, hex('#2b2e2d')); A.rect(a - .25, a + .25, Z + 1.0, Z + 1.9, .085, hex('#ece7da')); for (let i = 0; i < 6; i++) A.box(a, .09, Z + 1.12 + i * .12, Z + 1.14 + i * .12, .34, .006, hex('#77716a')); }
+  { const a = -.75; A.box(a, .05, Z + .9, Z + 2.0, .62, .06, hex('#2b2e2d')); A.rect(a - .25, a + .25, Z + 1.0, Z + 1.9, .085, hex('#ece7da')); page(A, a, Z + 1.9, .5, .9, .092, 'FRUTTA', [['LIMONI', 'Z'], ['FICHI', '4'], ['ARANCE', 'Z'], ['POMODORI', 'Z'], ['MELONE', 'I']]); }
   casement(A, .72, 8.75, .95, 1.75, 0); A.box(0, .1, 8.22, 8.36, 2 * A.h + .1, .24, TRIM, PL);
   shutters(A, .3, 12.05, 1.0, 1.95, hex('#5d6a58')); balcony(A, vis, .3, 12.0, 1.6, .62, WI, 0); lace(A, -.5, 1.1, 12, .61); A.box(0, .08, 11.34, 11.46, 2 * A.h + .1, .2, hex('#c9b692'), PL);
   { // loggia: door, plates and pots on its back wall
@@ -110,6 +108,4 @@ export function dressVeliero(vis) {
   F.box(-.65, .44, 14.02, 14.17, 9.1, .88, hex('#a89d8b'), PL); lace(F, -5.2, 3.9, 14.17, .87); for (const k of [.06, .97]) F.box(-.65, .86, 14.17 + k, 14.21 + k, 9.1, .04, WI); for (let u = -5.2; u < 3.95; u += .13) F.box(u, .86, 14.17, 15.15, .018, .018, WI);
   for (const [a, b, d, c, k] of [[-5.05, -3.75, 1.25, '#7fb0d6', 0], [-3.6, -2.0, 1.45, '#d8cabb', 1], [-1.35, .75, 1.15, '#e6dccd', 1]]) cloth(vis, F, a, b, 15.2, d, .88, hex(c), k);
   for (const y of [.4, .95]) F.box(0, -.3, 21.6 + y, 21.63 + y, 2 * h, .035, hex('#b9b5aa')); for (let u = -h; u <= h; u += .7) F.box(u, -.3, 21.6, 22.6, .035, .035, hex('#b9b5aa'));
-  // the cream-grey house further along the west side, between the pink one and the tunnel
-  const V = facing(vis, [-9.34, 14.56], [-9.35, 21.48]); wall(vis, V, V.h, -V.h, 9.4, 9.4, TRIM); void THREE; void door;
 }
