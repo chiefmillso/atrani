@@ -35,6 +35,14 @@ export function buildWalkway(W, vis, col) {
   slope(up[1] - 2.55, .32, up[0] - .2); slope(up[1] + 2.55, .32, up[0] - .2);
   // small white lodge between the upper flight and the house, door to the landing side
   { const x = 111.2, y = up[1] + 5.0, w = 5.2, d = 4.4, h = 27.7; both((g) => g.box(x, y, 19.5, h, w, d, 0, WHT, K.PLASTER)); vis.box(x, y, h, h + .14, w + .3, d + .3, 0, CAP, K.PLASTER); const F = frame(vis, [x + w / 2, y], [1, 0]); F.box(.9, .03, sq, sq + 2.3, 1.25, .08, CAP, K.PLASTER); F.rect(.4, 1.4, sq, sq + 2.15, .09, hex('#1f5a44')); F.box(-.9, .03, sq + 3.1, sq + 4.3, 1.1, .08, CAP, K.PLASTER); F.rect(-1.35, -.45, sq + 3.2, sq + 4.2, .09, hex('#2f3a40')); F.box(-.9, .1, sq + 3.2, sq + 4.2, .05, .03, CAP); }
+  // vaulted store under the white house, open to the upper street and lit from within; its roof is a terrace
+  { const x0 = 107.9, x1 = 111.4, y0 = 30.6, y1 = 42.2, z0 = sq - 1.2, z1 = 24.5, c = 36, hw = 2.3, sp = 22.1, TU = hex('#b9a88c'), IN = hex('#f3e6c8'), n = 14, A = [[c + hw, sq], ...Array.from({ length: n + 1 }, (_, i) => [c + Math.cos(i / n * Math.PI) * hw, sp + Math.sin(i / n * Math.PI) * 1.75]), [c - hw, sq]];
+    both((g) => { g.wall([x1, y0], [x1, c - hw], z0, z1, TU, K.RUBBLE); g.wall([x1, c + hw], [x1, y1], z0, z1, TU, K.RUBBLE); g.wall([x0, y0], [x1, y0], z0, z1, TU, K.RUBBLE); g.wall([x1, y1], [x0, y1], z0, z1, TU, K.RUBBLE); g.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex('#a39d92'), K.ROOF); });
+    for (let i = 1; i < A.length; i++) { const [p, q] = [A[i - 1], A[i]]; if (i > 1 && i < A.length - 1) vis.quad([x1, p[0], p[1]], [x1, p[0], z1], [x1, q[0], z1], [x1, q[0], q[1]], TU, K.RUBBLE); vis.quad([x1, p[0], p[1]], [x1, q[0], q[1]], [x0 + 1, q[0], q[1]], [x0 + 1, p[0], p[1]], IN, K.PLASTER); vis.tri([x0 + 1, c, sq], [x0 + 1, p[0], p[1]], [x0 + 1, q[0], q[1]], IN, K.PLASTER); }
+    both((g) => { g.quad([x0 + 1, c - hw, sq + .03], [x1 + .6, c - hw, sq + .03], [x1 + .6, c + hw, sq + .03], [x0 + 1, c + hw, sq + .03], hex('#a59f93'), K.COBBLE); g.wall([x0 + 1, c - hw], [x0 + 1, c + hw], sq, z1, IN, K.PLAIN); }); vis.box(x1 - .1, (y0 + y1) / 2, z1, z1 + .85, .24, y1 - y0, 0, WHT, K.PLASTER); vis.box(x1 - .1, (y0 + y1) / 2, z1 + .85, z1 + .95, .34, y1 - y0 + .1, 0, CAP, K.PLASTER); }
+  // glazed white kiosk on the upper street
+  { const x = 108.7, y = 55.4, FR = hex('#eef0ea'); both((g) => g.box(x, y, sq - .5, sq + .8, 1.7, 5.4, 0, FR, K.PLASTER)); vis.box(x - .1, y, sq + .8, sq + 2.3, 1.4, 5.2, 0, hex('#7fc79b'), K.PLASTER); for (let i = 0; i < 6; i++) vis.box(x + .78, y - 2.65 + i * 1.06, sq + .8, sq + 2.3, .1, .1, 0, FR, K.PLAIN); vis.box(x, y, sq + 2.3, sq + 2.65, 2.1, 5.9, 0, FR, K.PLASTER); }
+  for (const [px, py, pz] of [[109.5, 48.6, 24.9], [108.5, 62, 25.5], [109.2, 76.5, 25.4]]) vis.box(px, py, 20.5, pz, .09, .09, 0, hex('#2a2c2c'), K.PLAIN); // poles of the lamps along the hill side
   void IRON; void run;
 }
 

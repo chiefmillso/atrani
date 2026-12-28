@@ -561,6 +561,7 @@ m = shapely.contains_xy(_loop, X, Y); v = np.minimum(_lowz[m], _hz[m]) - .25; T[
 m = shapely.contains_xy(Polygon([(-106, -169), (-96, -169), (-95.5, -164.8), (-99.5, -162.8), (-103, -163.5)]).buffer(.8), X, Y); T[m] = np.minimum(T[m], 9.6); TG[m] = np.minimum(TG[m], 9.6)   # the rock stops short of the pavilion's windows
 m = _right & (_t > _tH + 7) & (X < -52) & (_off < 34) & (Y < -148) & ~shapely.contains_xy(_loop, X, Y); v = -.5 - .19 * np.clip(_off[m] - 4, 0, 10); T[m] = np.minimum(T[m], v); TG[m] = np.minimum(TG[m], v); SEAARCH = [[-73.0, -162.6, 13.4, .95, .3], [-55.2, -154.6, 2.1, 1.7, 1.0]]
 _c = [LR.project(Point(q[:2])) for q in SEAARCH]; k = (np.abs(_t - _c[0]) < 13) & (_off < 3.2); T[k] = np.minimum(T[k], -.6); TG[k] = np.minimum(TG[k], -.6)   # the water runs in under the great arch
+k = (X > 107.2) & (X < 112.4) & (Y > 32.4) & (Y < 39.6); T[k] = np.minimum(T[k], 20.6); TG[k] = np.minimum(TG[k], 20.6)   # the vaulted store under the white house is dug into the bank
 lid['h'] = [round(float(v), 2) for v in TG[r0:r1, c0:c1].ravel()]; print('hairpin: opened to the sea', int(m.sum()))
 # the drive up to the hotel forks off at a shallow angle: it starts where it is clear of the coast road, which keeps its level right across
 FORK = (-141.63, -191.48); _road = unary_union([LineString(s['pts']) for s in segs if s['cls'] == 'primary' and not s['cov']])

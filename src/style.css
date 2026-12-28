@@ -38,4 +38,4 @@ button:hover, select:hover { border-color: var(--ink); } :focus-visible { outlin
 /* The controls take two rows on most desktops and four on a phone: messages stay above them. */
 @media (max-width: 1840px) { #hint { bottom: 128px; } }
 @media (max-width: 900px) { #hint { bottom: 222px; } }
-@media (max-width: 600px) { #places, #weather, #intensity, #lens, #filter, #sound { flex: 0 0 calc((100% - 16px) / 3); width: 0; padding: 0 6px; font-size: 14px; text-overflow: ellipsis; overflow: hidden; } }
+@media (max-width: 600px) { #places, #weather, #intensity, #lens, #aperture, #focus, #filter, #sound { flex: 0 0 calc((100% - 16px) / 3); width: 0; padding: 0 6px; font-size: 14px; text-overflow: ellipsis; overflow: hidden; } }
