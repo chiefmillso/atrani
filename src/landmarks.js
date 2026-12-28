@@ -22,18 +22,20 @@ function rocks(ring, g) { const xs = ring.map((p) => p[0]), ys = ring.map((p) =>
 /** The sailors' monument: a rusted Admiralty-pattern anchor upright on the rock, its stock folded down and leaning towards the sea. */
 function anchor([X, Y, Z], vis, col) {
   const RUST = hex('#5b3226'), RUSTD = hex('#43261e'), A = 4.0, d = [Math.cos(A), Math.sin(A)], n = [-d[1], d[0]], P = (u, v, h) => [X + d[0] * u + n[0] * v, Y + d[1] * u + n[1] * v, Z + h]; // u runs along the arms, positive to seaward
+  // one skin only, wound to face away from the middle of the piece: a second one in the same place would flicker against it
+  const face = (q, m, c) => { const e = q.reduce((t, p) => t.map((v, i) => v + p[i] / q.length), [0, 0, 0]).map((v, i) => v - m[i]), a = q[1].map((v, i) => v - q[0][i]), b = q[2].map((v, i) => v - q[0][i]), x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], o = x[0] * e[0] + x[1] * e[1] + x[2] * e[2] > 0 ? q : [...q].reverse(); q.length > 3 ? vis.quad(...o, c, K.WOOD) : vis.tri(...o, c, K.WOOD); };
   // sweep an elliptical section along a path of [u, v, h, half thickness in the arm plane, half width across it]
   const sweep = (S, m = 8, c = RUST) => { const R = S.map((s, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], tu = b[0] - a[0], th = b[2] - a[2], l = Math.hypot(tu, th) || 1; return Array.from({ length: m }, (_, k) => { const t = (k + .5) / m * Math.PI * 2; return P(s[0] - th / l * Math.cos(t) * s[3], s[1] + Math.sin(t) * s[4], s[2] + tu / l * Math.cos(t) * s[3]); }); });
-    for (let i = 1; i < R.length; i++) for (let k = 0; k < m; k++) { const j = (k + 1) % m; vis.quad(R[i - 1][k], R[i][k], R[i][j], R[i - 1][j], c, K.WOOD); vis.quad(R[i - 1][j], R[i][j], R[i][k], R[i - 1][k], c, K.WOOD); }
-    for (const r of [R[0], R.at(-1)]) for (let k = 1; k < m - 1; k++) { vis.tri(r[0], r[k], r[k + 1], c, K.WOOD); vis.tri(r[0], r[k + 1], r[k], c, K.WOOD); } };
+    for (let i = 1; i < R.length; i++) for (let k = 0; k < m; k++) { const j = (k + 1) % m, mid = P((S[i][0] + S[i - 1][0]) / 2, (S[i][1] + S[i - 1][1]) / 2, (S[i][2] + S[i - 1][2]) / 2); face([R[i - 1][k], R[i][k], R[i][j], R[i - 1][j]], mid, c); }
+    for (const e of [0, R.length - 1]) for (let k = 1; k < m - 1; k++) { const r = R[e], q = S[e ? e - 1 : 1]; face([r[0], r[k], r[k + 1]], P(q[0], q[1], q[2]), c); } };
   sweep([[0, 0, .05, .2, .15], [0, 0, .5, .17, .13], [0, 0, 2.9, .13, .1], [0, 0, 3.02, .17, .13], [0, 0, 3.3, .16, .12], [0, 0, 3.42, .08, .07]], 4); // shank and head
   const arm = Array.from({ length: 17 }, (_, i) => { const t = -1 + i / 8, a = Math.abs(t); return [t * 1.5, 0, .1 + 1.0 * a * a * (.75 + .25 * a), .19 - .12 * a, .15 - .07 * a]; }); sweep(arm, 6);
   for (const s of [-1, 1]) { // broad flukes lying on the inner face of each arm
     const F = [[.72, .02], [.86, .2], [1.02, .31], [1.18, .33], [1.34, .24], [1.52, .03]], up = (u) => { const a = u / 1.5; return .1 + a * a * (.75 + .25 * a) + .21 - .12 * a; };
-    for (let i = 1; i < F.length; i++) { const [a, b] = [F[i - 1], F[i]], q = (f, e, o) => P(s * f[0], e * f[1], up(f[0]) + o), T4 = [q(a, -1, .04), q(b, -1, .04), q(b, 1, .04), q(a, 1, .04)], B4 = [q(a, -1, -.02), q(b, -1, -.02), q(b, 1, -.02), q(a, 1, -.02)]; for (const [p0, p1, p2, p3] of [T4, B4, [T4[0], T4[1], B4[1], B4[0]], [T4[3], T4[2], B4[2], B4[3]]]) { vis.quad(p0, p1, p2, p3, RUST, K.WOOD); vis.quad(p3, p2, p1, p0, RUST, K.WOOD); } } }
+    for (let i = 1; i < F.length; i++) { const [a, b] = [F[i - 1], F[i]], q = (f, e, o) => P(s * f[0], e * f[1], up(f[0]) + o), T4 = [q(a, -1, .04), q(b, -1, .04), q(b, 1, .04), q(a, 1, .04)], B4 = [q(a, -1, -.02), q(b, -1, -.02), q(b, 1, -.02), q(a, 1, -.02)]; const mid = P(s * (a[0] + b[0]) / 2, 0, (up(a[0]) + up(b[0])) / 2 + .01); for (const g of [T4, B4, [T4[0], T4[1], B4[1], B4[0]], [T4[3], T4[2], B4[2], B4[3]]]) face(g, mid, RUST); } }
   // folded stock: bent over at the head, collars half way and near the foot, with a short prop
-  sweep([[.02, .2, 2.95, .07, .07], [.14, .22, 3.06, .08, .08], [.3, .23, 3.0, .085, .085], [.45, .24, 2.72, .09, .09], [1.02, .28, 1.3, .1, .1], [1.62, .32, -.25, .11, .11], [1.81, .33, -.72, .11, .11]], 8);
-  for (const f of [.42, .78, .9]) { const u = .45 + 1.17 * f, h = 2.72 - 2.97 * f, v = .24 + .08 * f; sweep([[u - .02, v, h + .05, .14, .14], [u + .02, v, h - .05, .14, .14]], 8, RUSTD); }
+  sweep([[.02, .2, 2.95, .07, .07], [.14, .22, 3.06, .08, .08], [.3, .23, 3.0, .085, .085], [.45, .24, 2.72, .09, .09], [1.02, .28, 1.3, .1, .1], [1.62, .32, -.25, .11, .11], [1.81, .33, -.72, .11, .11]], 14);
+  for (const f of [.42, .78, .9]) { const u = .45 + 1.17 * f, h = 2.72 - 2.97 * f, v = .24 + .08 * f; sweep([[u - .02, v, h + .05, .14, .14], [u + .02, v, h - .05, .14, .14]], 14, RUSTD); }
   sweep([[1.24, .2, .62, .045, .045], [1.52, .2, -.7, .045, .045]], 6, RUSTD);
   sweep([[-.34, .2, .02, .03, .03], [-.34, .2, .5, .03, .03], [.34, .2, .5, .03, .03], [.34, .2, .02, .03, .03]], 4, RUSTD);
   col.box(X, Y, Z - .2, Z + 3.3, .5, .5, A, RUST, K.PLAIN); col.box(X, Y, Z - .2, Z + .9, 2.9, .5, A, RUST, K.PLAIN);
